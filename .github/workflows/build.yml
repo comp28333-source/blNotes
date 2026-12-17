@@ -1,0 +1,252 @@
+name: Build blNotes APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('.github/workflows/*.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Install Cordova
+        run: npm install -g cordova
+
+      - name: Restore persistent debug keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | tr -d '\n\r ' | base64 -d > ~/.android/debug.keystore
+            keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E "Alias name:|SHA256:" || {
+              echo "ERROR: Keystore должен иметь alias 'androiddebugkey' и пароль 'android'"
+              exit 1
+            }
+          else
+            echo "WARNING: ANDROID_KEYSTORE_BASE64 пуст — будет создан временный ключ"
+          fi
+
+      - name: Create Cordova project and build APK
+        run: |
+          cordova create my-app com.blnotes.app blNotes
+          cd my-app
+          RUN_NUM=${{ github.run_number }}
+          VERSION_CODE=$((10000 + RUN_NUM))
+          node -e "
+            const fs = require('fs');
+            let xml = fs.readFileSync('config.xml', 'utf8');
+            xml = xml.replace(/version=\"[^\"]+\"/, 'version=\"1.0.${RUN_NUM}\" android-versionCode=\"${VERSION_CODE}\"');
+            const prefs = [
+              '    <access origin=\"*\" />',
+              '    <allow-navigation href=\"*\" />',
+              '    <preference name=\"SplashScreenDelay\" value=\"0\" />',
+              '    <platform name=\"android\">',
+              '        <preference name=\"AndroidWindowSplashScreenAnimatedIcon\" value=\"res/screen/android/transparent.png\" />',
+              '        <preference name=\"AndroidWindowSplashScreenBackground\" value=\"#181c23\" />',
+              '    </platform>'
+            ].join('\n');
+            xml = xml.replace('</widget>', prefs + '\n</widget>');
+            fs.writeFileSync('config.xml', xml);
+          "
+
+          cordova platform add android
+          cp ../index.html www/index.html
+
+          mkdir -p platforms/android/app/src/main/java/com/blnotes/app
+          cat << 'EOF' > platforms/android/app/src/main/java/com/blnotes/app/MainActivity.java
+          package com.blnotes.app;
+
+          import android.app.Activity;
+          import android.content.ContentResolver;
+          import android.content.ContentValues;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.provider.MediaStore;
+          import android.view.Window;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import android.widget.Toast;
+          import org.apache.cordova.*;
+          import java.io.IOException;
+          import java.io.OutputStream;
+          import java.nio.charset.StandardCharsets;
+
+          public class MainActivity extends CordovaActivity {
+              private static final int REQ_SAVE_DOC = 9482;
+              private String pendingSaveContent = null;
+              private String pendingSaveMime = "text/plain";
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                      Window w = getWindow();
+                      w.setStatusBarColor(0xFF202630);
+                      w.setNavigationBarColor(0xFF181C23);
+                  }
+                  Bundle extras = getIntent().getExtras();
+                  if (extras != null && extras.getBoolean("cdvStartInBackground", false)) {
+                      moveTaskToBack(true);
+                  }
+                  init();
+                  if (appView != null && appView.getView() instanceof WebView) {
+                      ((WebView) appView.getView()).addJavascriptInterface(new AndroidExporter(), "AndroidExporter");
+                  }
+                  loadUrl(launchUrl);
+              }
+
+              private String sanitizeFilename(String filename) {
+                  if (filename == null || filename.trim().isEmpty()) return "blnotes-backup.json";
+                  String clean = filename.trim().replaceAll("[\\\\/:*?\"<>|]", "_");
+                  String lower = clean.toLowerCase();
+                  if (!lower.endsWith(".json") && !lower.endsWith(".txt") && !lower.endsWith(".md")) clean += ".txt";
+                  return clean;
+              }
+
+              private String getMimeType(String filename) {
+                  return filename.toLowerCase().endsWith(".json") ? "application/json" : "text/plain";
+              }
+
+              private void notifyWebSave(final boolean ok, final String message) {
+                  if (appView != null && appView.getView() instanceof WebView) {
+                      final WebView webView = (WebView) appView.getView();
+                      final String safeMsg = message == null ? "" : message
+                          .replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", "");
+                      webView.post(() -> webView.evaluateJavascript(
+                          "window.__onAndroidSaveDone && window.__onAndroidSaveDone(" + ok + ", '" + safeMsg + "');", null
+                      ));
+                  }
+              }
+
+              public class AndroidExporter {
+                  @JavascriptInterface
+                  public String saveToDownloads(String filename, String content) {
+                      final String safeName = sanitizeFilename(filename);
+                      final String mime = getMimeType(safeName);
+                      final String data = content == null ? "" : content;
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                          Uri uri = null;
+                          try {
+                              ContentValues values = new ContentValues();
+                              values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                              values.put(MediaStore.Downloads.MIME_TYPE, mime);
+                              values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                              values.put(MediaStore.Downloads.IS_PENDING, 1);
+                              ContentResolver resolver = getContentResolver();
+                              uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                              if (uri != null) {
+                                  try (OutputStream os = resolver.openOutputStream(uri)) {
+                                      if (os == null) throw new IOException("OutputStream is null");
+                                      os.write(data.getBytes(StandardCharsets.UTF_8));
+                                      os.flush();
+                                  }
+                                  values.clear();
+                                  values.put(MediaStore.Downloads.IS_PENDING, 0);
+                                  resolver.update(uri, values, null, null);
+                                  return "OK:" + safeName;
+                              }
+                          } catch (Exception e) {
+                              if (uri != null) { try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) {} }
+                          }
+                      }
+                      saveWithPicker(safeName, data);
+                      return "PICKER";
+                  }
+
+                  @JavascriptInterface
+                  public void saveWithPicker(String filename, String content) {
+                      final String safeName = sanitizeFilename(filename);
+                      final String mime = getMimeType(safeName);
+                      pendingSaveContent = content == null ? "" : content;
+                      pendingSaveMime = mime;
+                      runOnUiThread(() -> {
+                          try {
+                              Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                              intent.addCategory(Intent.CATEGORY_OPENABLE);
+                              intent.setType(pendingSaveMime);
+                              intent.putExtra(Intent.EXTRA_TITLE, safeName);
+                              startActivityForResult(intent, REQ_SAVE_DOC);
+                          } catch (Exception e) {
+                              pendingSaveContent = null;
+                              Toast.makeText(MainActivity.this, "Ошибка: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                              notifyWebSave(false, e.getMessage());
+                          }
+                      });
+                  }
+              }
+
+              @Override
+              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+                  super.onActivityResult(requestCode, resultCode, data);
+                  if (requestCode == REQ_SAVE_DOC) {
+                      final String content = pendingSaveContent;
+                      pendingSaveContent = null;
+                      if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null && content != null) {
+                          try (OutputStream os = getContentResolver().openOutputStream(data.getData())) {
+                              if (os != null) {
+                                  os.write(content.getBytes(StandardCharsets.UTF_8));
+                                  os.flush();
+                                  notifyWebSave(true, "Файл сохранён");
+                                  return;
+                              }
+                          } catch (Exception e) {
+                              notifyWebSave(false, e.getMessage());
+                              return;
+                          }
+                      }
+                      if (resultCode != Activity.RESULT_CANCELED) notifyWebSave(false, "Не удалось сохранить файл");
+                  }
+              }
+          }
+          EOF
+
+          mkdir -p res/screen/android
+          node -e '
+            const fs = require("fs");
+            fs.writeFileSync("res/screen/android/transparent.png", Buffer.from(
+              "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNkAAIAAAoAAv/lxKUAAAAASUVORK5CYII=",
+              "base64"
+            ));
+          '
+
+          if [ -f "../icon.png" ]; then
+            cp ../icon.png icon.png
+            sed -i '/<\/widget>/i \    <icon src="icon.png" />' config.xml
+          fi
+
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' platforms/android/app/src/main/AndroidManifest.xml
+          cordova build android
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: blNotes-apk
+          path: my-app/platforms/android/app/build/outputs/apk/debug/app-debug.apk
