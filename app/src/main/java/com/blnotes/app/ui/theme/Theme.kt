@@ -26,7 +26,7 @@ val LightPalette = BlColors(
     Color(0xFF2563EB), Color(0xFFFFFFFF), Color(0xFFD1D9E6),
     Color(0xFF111827), Color(0xFF6B7280), Color(0xFFDC2626), false
 )
-val NoteBgPresets = listOf("theme", "#243040", "#2E263D", "#1F362C", "#3B2A23", "#3A331E", "#3B222D")
+val NoteBgPresets = listOf("theme", "#000000", "#243040", "#2E263D", "#1F362C", "#3B2A23", "#3A331E", "#3B222D")
 val FolderColorPresets = listOf("#4F8EF7", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#06B6D4")
 fun parseHexColor(hex: String, fallback: Color = Color(0xFF4F8EF7)): Color = runCatching {
     val clean = hex.trim().removePrefix("#")

@@ -18,11 +18,11 @@ import java.util.*
 
 @Composable
 fun PinPromptDialog(title: String, canBio: Boolean, onBio: () -> Unit, onVerify: (String) -> Boolean, onDismiss: () -> Unit) {
-    val c = LocalBlColors.current; var pin by remember { mutableStateOf("") }; var err by remember { mutableStateOf(false) }
+    val c = LocalBlColors.current; var pin by remember { mutableStateOf("") }; var err by remember { mutableStateOf(false) }; var show by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = onDismiss, containerColor = c.surface, titleContentColor = c.text, title = { Text(title) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(pin, { pin = it; err = false }, label = { Text("PIN / пароль") }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { TextButton({ show = !show }) { Text(if (show) "Скр." else "Пок.", fontSize = 11.sp) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
             if (err) Text("Неверный пароль", color = c.danger, fontSize = 12.sp)
             if (canBio) OutlinedButton(onBio, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Fingerprint, null); Spacer(Modifier.width(6.dp)); Text("Биометрия")

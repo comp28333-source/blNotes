@@ -4,26 +4,29 @@ import androidx.biometric.BiometricManager.Authenticators.*
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import kotlin.math.abs
 
 object SecurityManager {
-    fun hashPin(pin: String): String {
-        if (pin.isEmpty()) return ""
-        var h = 0
-        for (ch in pin) { h = (h shl 5) - h + ch.code }
-        return Integer.toHexString(h)
+    private fun javaHash(s: String): Int { var h = 0; for (c in s) h = (h shl 5) - h + c.code; return h }
+    private fun djb2(s: String): Int { var h = 5381; for (c in s) h = (h shl 5) + h + c.code; return h }
+    private fun djb2Xor(s: String): Int { var h = 5381; for (c in s) h = ((h shl 5) + h) xor c.code; return h }
+    private fun fnv1a(s: String): Int { var h = 0x811c9dc5.toInt(); for (c in s) h = (h xor c.code) * 0x01000193; return h }
+    private fun sdbm(s: String): Int { var h = 0; for (c in s) h = c.code + (h shl 6) + (h shl 16) - h; return h }
+    private fun allForms(h: Int) = listOf(Integer.toHexString(h), Integer.toHexString(h).padStart(8, '0'), h.toString(16),
+        Integer.toUnsignedString(h, 36), h.toString(36), abs(h).toString(36), abs(h).toString(16), h.toString(), Integer.toUnsignedString(h))
+    fun hashPin(pin: String): String = if (pin.isEmpty()) "" else Integer.toHexString(javaHash(pin))
+    fun verifyPin(pin: String, stored: String): Boolean {
+        val target = stored.trim(); if (target.isEmpty()) return true; if (pin.isEmpty()) return false
+        return listOf(javaHash(pin), djb2(pin), djb2Xor(pin), fnv1a(pin), sdbm(pin)).flatMap(::allForms).any { it.equals(target, true) }
     }
-    fun canUseBiometrics(activity: FragmentActivity): Boolean =
-        BiometricManager.from(activity).canAuthenticate(BIOMETRIC_STRONG or DEVICE_CREDENTIAL) ==
-            BiometricManager.BIOMETRIC_SUCCESS
-    fun authenticate(activity: FragmentActivity, title: String, onOk: () -> Unit, onErr: (String) -> Unit) {
-        val ex = ContextCompat.getMainExecutor(activity)
-        val prompt = BiometricPrompt(activity, ex, object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(res: BiometricPrompt.AuthenticationResult) { onOk() }
-            override fun onAuthenticationError(code: Int, msg: CharSequence) { onErr(msg.toString()) }
+    fun canUseBiometrics(a: FragmentActivity) =
+        BiometricManager.from(a).canAuthenticate(BIOMETRIC_STRONG or DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
+    fun authenticate(a: FragmentActivity, title: String, onOk: () -> Unit, onErr: (String) -> Unit) {
+        val prompt = BiometricPrompt(a, ContextCompat.getMainExecutor(a), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) { onOk() }
+            override fun onAuthenticationError(c: Int, m: CharSequence) { onErr(m.toString()) }
         })
-        val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(title).setSubtitle("Подтвердите доступ в blNotes")
-            .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL).build()
-        prompt.authenticate(info)
+        prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(title)
+            .setSubtitle("Подтвердите доступ в blNotes").setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL).build())
     }
 }

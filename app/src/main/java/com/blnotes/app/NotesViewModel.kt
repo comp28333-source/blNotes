@@ -65,7 +65,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     fun isFolderLocked(f: Folder) = f.pinHash.isNotEmpty() && f.id !in unlockedFolders.value
     fun isNoteLocked(n: NoteMeta) = n.pinHash.isNotEmpty() && n.id !in unlockedNotes.value
     fun unlockFolderWithPin(f: Folder, pin: String): Boolean {
-        val ok = SecurityManager.hashPin(pin) == f.pinHash
+        val ok = SecurityManager.verifyPin(pin, f.pinHash)
         if (ok) unlockedFolders.value = unlockedFolders.value + f.id
         return ok
     }
@@ -75,7 +75,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         if (notes.value.find { it.id == activeNoteId.value }?.folderId == id) activeNoteId.value = null
     }
     fun unlockNoteWithPin(n: NoteMeta, pin: String): Boolean {
-        val ok = SecurityManager.hashPin(pin) == n.pinHash
+        val ok = SecurityManager.verifyPin(pin, n.pinHash)
         if (ok) unlockedNotes.value = unlockedNotes.value + n.id
         return ok
     }

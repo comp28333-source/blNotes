@@ -97,7 +97,7 @@ private fun FormatBar(
                     val col = if (bgHex == "theme") c.surfaceAlt else parseHexColor(bgHex)
                     Box(Modifier.size(22.dp).clip(CircleShape).background(col)
                         .border(if (meta.bg == bgHex) 2.dp else 1.dp, if (meta.bg == bgHex) c.accent else c.border, CircleShape)
-                        .clickable { vm.updateActiveMeta { it.copy(bg = bgHex) } })
+                        .clickable { vm.updateActiveMeta { it.copy(bg = bgHex) } }, contentAlignment = Alignment.Center) { if (bgHex == "theme") Text("T", fontSize = 10.sp, color = c.textMuted) }
                 }
             }
         }
