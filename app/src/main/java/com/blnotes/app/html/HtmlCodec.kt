@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 import java.util.UUID
 
 object HtmlCodec {
-    val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true }
+    val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true; coerceInputValues = true }
     fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(12)
     fun escHtml(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;")
         .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
