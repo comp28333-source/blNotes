@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.BlNotes" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">#181C23</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_logo</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
+</resources>

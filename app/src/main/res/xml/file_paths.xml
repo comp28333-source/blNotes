@@ -1,0 +1,4 @@
+<paths>
+    <cache-path name="share" path="." />
+    <files-path name="media" path="." />
+</paths>
