@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,15 +62,16 @@ private fun DrawerContent(
     onSyncDlg: () -> Unit, onBackupDlg: () -> Unit
 ) {
     val c = LocalBlColors.current; val lockedF = vm.lockedFolderIds()
+    val navC = NavigationDrawerItemDefaults.colors(selectedContainerColor = c.surfaceAlt, unselectedContainerColor = Color.Transparent, selectedTextColor = c.accent, unselectedTextColor = c.text, selectedIconColor = c.accent, unselectedIconColor = c.textMuted)
     val trashCnt = notes.count { it.trashedAt != null && (it.folderId == null || it.folderId !in lockedF) }
     ModalDrawerSheet(drawerContainerColor = c.surface, drawerContentColor = c.text) {
         Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("blNotes", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.accent, modifier = Modifier.padding(bottom = 6.dp))
-            NavigationDrawerItem({ Text("Все заметки") }, filter == FilterMode.All, { vm.setFilter(FilterMode.All); onClose() })
-            NavigationDrawerItem({ Text("Без папки") }, filter == FilterMode.Unfiled, { vm.setFilter(FilterMode.Unfiled); onClose() })
-            NavigationDrawerItem({ Text("Избранное") }, filter == FilterMode.Favorites, { vm.setFilter(FilterMode.Favorites); onClose() })
+            NavigationDrawerItem({ Text("Все заметки") }, filter == FilterMode.All, { vm.setFilter(FilterMode.All); onClose() }, colors = navC)
+            NavigationDrawerItem({ Text("Без папки") }, filter == FilterMode.Unfiled, { vm.setFilter(FilterMode.Unfiled); onClose() }, colors = navC)
+            NavigationDrawerItem({ Text("Избранное") }, filter == FilterMode.Favorites, { vm.setFilter(FilterMode.Favorites); onClose() }, colors = navC)
             NavigationDrawerItem({ Text("Корзина ($trashCnt)") }, filter == FilterMode.Trash, { vm.setFilter(FilterMode.Trash); onClose() },
-                badge = if (trashCnt > 0) ({ TextButton({ vm.emptyTrash() }) { Text("Очистить", color = c.danger, fontSize = 11.sp) } }) else null)
+                badge = if (trashCnt > 0) ({ TextButton({ vm.emptyTrash() }) { Text("Очистить", color = c.danger, fontSize = 11.sp) } }) else null, colors = navC)
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = c.border)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Папки", color = c.textMuted, fontSize = 12.sp, modifier = Modifier.weight(1f)); TextButton(onNewFolder) { Text("+ Папка") }
@@ -87,8 +89,8 @@ private fun DrawerContent(
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = c.border)
-            NavigationDrawerItem({ Text("Синхронизация") }, false, { onSyncDlg(); onClose() }, icon = { Icon(Icons.Default.CloudSync, null) })
-            NavigationDrawerItem({ Text("Бэкап / Импорт") }, false, { onBackupDlg(); onClose() }, icon = { Icon(Icons.Default.ImportExport, null) })
+            NavigationDrawerItem({ Text("Синхронизация") }, false, { onSyncDlg(); onClose() }, icon = { Icon(Icons.Default.CloudSync, null) }, colors = navC)
+            NavigationDrawerItem({ Text("Бэкап / Импорт") }, false, { onBackupDlg(); onClose() }, icon = { Icon(Icons.Default.ImportExport, null) }, colors = navC)
             if (canBio) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Fingerprint, null, tint = c.accent); Spacer(Modifier.width(8.dp))
                 Text("Биометрия", modifier = Modifier.weight(1f), color = c.text); Switch(prefs.biometricEnabled, { v -> vm.updatePrefs { it.copy(biometricEnabled = v) } })

@@ -68,7 +68,7 @@ data class TableData(
 )
 @Immutable @Serializable
 data class SyncConfig(
-    val url: String = "", val key: String = "", val autoSync: Boolean = false,
+    val url: String = "https://blik.lol/notes_sync.php", val key: String = "", val autoSync: Boolean = false,
     val lastSyncAt: Long = 0L, val hasUnsynced: Boolean = false
 )
 @Immutable @Serializable

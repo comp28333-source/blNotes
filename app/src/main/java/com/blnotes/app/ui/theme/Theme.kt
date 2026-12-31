@@ -1,4 +1,5 @@
 package com.blnotes.app.ui.theme
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -31,23 +32,24 @@ fun parseHexColor(hex: String, fallback: Color = Color(0xFF4F8EF7)): Color = run
     val v = clean.toLong(16)
     if (clean.length == 6) Color(0xFF000000L or v) else if (clean.length == 8) Color(v) else fallback
 }.getOrDefault(fallback)
-fun Color.toHex(): String {
-    val r = (red * 255).toInt().coerceIn(0, 255)
-    val g = (green * 255).toInt().coerceIn(0, 255)
-    val b = (blue * 255).toInt().coerceIn(0, 255)
-    return "#%02X%02X%02X".format(r, g, b)
-}
-fun noteSurfaceColor(bg: String, c: BlColors): Color =
-    if (bg == "theme" || bg.isBlank()) c.surface else parseHexColor(bg, c.surface)
-fun noteTextColor(bgColor: Color, c: BlColors): Color =
-    if (bgColor.luminance() > 0.48f) Color(0xFF111827) else Color(0xFFF3F4F6)
+fun noteSurfaceColor(bg: String, c: BlColors): Color = if (bg == "theme" || bg.isBlank()) c.surface else parseHexColor(bg, c.surface)
+fun noteTextColor(bgColor: Color, c: BlColors): Color = if (bgColor.luminance() > 0.48f) Color(0xFF111827) else Color(0xFFF3F4F6)
 val LocalBlColors = staticCompositionLocalOf { DarkPalette }
 @Composable
 fun BlNotesTheme(themeName: String, content: @Composable () -> Unit) {
-    val colors = when (themeName) {
-        "amoled" -> AmoledPalette
-        "light" -> LightPalette
-        else -> DarkPalette
-    }
-    CompositionLocalProvider(LocalBlColors provides colors) { content() }
+    val c = when (themeName) { "amoled" -> AmoledPalette; "light" -> LightPalette; else -> DarkPalette }
+    val m3 = if (c.isDark) darkColorScheme(
+        primary = c.accent, onPrimary = c.accentContrast, primaryContainer = c.surfaceAlt, onPrimaryContainer = c.text,
+        secondary = c.accent, onSecondary = c.accentContrast, background = c.bg, onBackground = c.text,
+        surface = c.surface, onSurface = c.text, surfaceVariant = c.surfaceAlt, onSurfaceVariant = c.textMuted,
+        surfaceContainer = c.surface, surfaceContainerHigh = c.surface, surfaceContainerHighest = c.surfaceAlt,
+        outline = c.border, outlineVariant = c.border, error = c.danger
+    ) else lightColorScheme(
+        primary = c.accent, onPrimary = c.accentContrast, primaryContainer = c.surfaceAlt, onPrimaryContainer = c.text,
+        secondary = c.accent, onSecondary = c.accentContrast, background = c.bg, onBackground = c.text,
+        surface = c.surface, onSurface = c.text, surfaceVariant = c.surfaceAlt, onSurfaceVariant = c.textMuted,
+        surfaceContainer = c.surface, surfaceContainerHigh = c.surface, surfaceContainerHighest = c.surfaceAlt,
+        outline = c.border, outlineVariant = c.border, error = c.danger
+    )
+    CompositionLocalProvider(LocalBlColors provides c) { MaterialTheme(colorScheme = m3, content = content) }
 }

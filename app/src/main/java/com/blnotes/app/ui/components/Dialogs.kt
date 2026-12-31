@@ -78,14 +78,14 @@ fun FolderPickerDialog(folders: List<Folder>, title: String, onPick: (String?) -
 }
 @Composable
 fun SyncDialog(cfg: SyncConfig, syncing: Boolean, onSave: (SyncConfig) -> Unit, onSyncNow: () -> Unit, onDismiss: () -> Unit) {
-    val c = LocalBlColors.current; var url by remember { mutableStateOf(cfg.url) }
-    var key by remember { mutableStateOf(cfg.key) }; var auto by remember { mutableStateOf(cfg.autoSync) }
+    val c = LocalBlColors.current; var url by remember(cfg.url) { mutableStateOf(cfg.url.ifBlank { "https://blik.lol/notes_sync.php" }) }; var showKey by remember { mutableStateOf(false) }
+    var key by remember(cfg.key) { mutableStateOf(cfg.key) }; var auto by remember { mutableStateOf(cfg.autoSync) }
     val fmt = remember { SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()) }
     AlertDialog(onDismissRequest = onDismiss, containerColor = c.surface, titleContentColor = c.text, title = { Text("Облачная синхронизация") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(url, { url = it }, label = { Text("URL (notes_sync.php)") }, singleLine = true)
             OutlinedTextField(key, { key = it }, label = { Text("Ключ синхронизации") }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation())
+                visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { TextButton({ showKey = !showKey }) { Text(if (showKey) "Скрыть" else "Показать", fontSize = 11.sp) } })
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Автосинхронизация", modifier = Modifier.weight(1f), color = c.text); Switch(auto, { auto = it })
             }
