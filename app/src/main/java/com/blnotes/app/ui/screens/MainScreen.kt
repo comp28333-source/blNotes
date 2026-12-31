@@ -153,8 +153,8 @@ fun MainScreen(vm: NotesViewModel, canBio: Boolean, onBio: (String, () -> Unit) 
                             Icon(if (prefs.viewMode == "list") Icons.Default.GridView else Icons.Default.ViewList, null, tint = c.text) }
                         IconButton({ vm.updatePrefs { it.copy(sortBy = if (it.sortBy == "updated") "alpha" else "updated") } }) {
                             Icon(if (prefs.sortBy == "updated") Icons.Default.Schedule else Icons.Default.SortByAlpha, null, tint = c.text) }
-                        IconButton({ vm.updatePrefs { it.copy(theme = when (it.theme) { "dark" -> "amoled"; "amoled" -> "light"; else -> "dark" }) } }) {
-                            Icon(Icons.Default.DarkMode, null, tint = c.text) }
+                        IconButton({ vm.updatePrefs { it.copy(theme = when (it.theme) { "system" -> "dark"; "dark" -> "light"; "light" -> "amoled"; else -> "system" }) } }) {
+                            Icon(when (prefs.theme) { "light" -> Icons.Default.LightMode; "dark", "amoled" -> Icons.Default.DarkMode; else -> Icons.Default.BrightnessAuto }, null, tint = c.text) }
                     })
             }) { pad ->
             val openClick = { n: NoteMeta ->

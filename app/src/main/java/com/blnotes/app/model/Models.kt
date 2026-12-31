@@ -74,7 +74,7 @@ data class SyncConfig(
 @Immutable @Serializable
 data class UiPrefs(
     val viewMode: String = "list", val sortBy: String = "updated",
-    val theme: String = "dark", val biometricEnabled: Boolean = false
+    val theme: String = "system", val biometricEnabled: Boolean = false
 )
 sealed interface FilterMode {
     data object All : FilterMode

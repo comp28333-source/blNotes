@@ -1,4 +1,5 @@
 package com.blnotes.app.ui.theme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
@@ -37,7 +38,8 @@ fun noteTextColor(bgColor: Color, c: BlColors): Color = if (bgColor.luminance() 
 val LocalBlColors = staticCompositionLocalOf { DarkPalette }
 @Composable
 fun BlNotesTheme(themeName: String, content: @Composable () -> Unit) {
-    val c = when (themeName) { "amoled" -> AmoledPalette; "light" -> LightPalette; else -> DarkPalette }
+    val sysDark = isSystemInDarkTheme()
+    val c = when (themeName) { "dark" -> DarkPalette; "amoled" -> AmoledPalette; "light" -> LightPalette; else -> if (sysDark) DarkPalette else LightPalette }
     val m3 = if (c.isDark) darkColorScheme(
         primary = c.accent, onPrimary = c.accentContrast, primaryContainer = c.surfaceAlt, onPrimaryContainer = c.text,
         secondary = c.accent, onSecondary = c.accentContrast, background = c.bg, onBackground = c.text,
