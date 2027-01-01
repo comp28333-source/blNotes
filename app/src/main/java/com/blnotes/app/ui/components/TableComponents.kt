@@ -24,7 +24,6 @@ import com.blnotes.app.ui.theme.*
 import java.io.File
 
 @Composable
-@Composable
 private fun rememberBlinkingCursor(col: Color): Brush {
     val tr = rememberInfiniteTransition(label = "cur")
     val a by tr.animateFloat(1f, 0.1f, infiniteRepeatable(tween(460), RepeatMode.Reverse), label = "ca")
