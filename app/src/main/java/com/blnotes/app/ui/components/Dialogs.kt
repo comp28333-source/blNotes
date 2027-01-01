@@ -30,7 +30,6 @@ fun PinPromptDialog(title: String, canBio: Boolean, onBio: () -> Unit, onVerify:
         } },
         confirmButton = { Button({ if (!onVerify(pin)) err = true }) { Text("Открыть") } },
         dismissButton = { TextButton(onDismiss) { Text("Отмена") } })
-    if (pickCol) ColorPickerDialog("Цвет папки", color, false, onPick = { color = it; pickCol = false }, onDismiss = { pickCol = false })
 }
 @Composable
 fun SetPinDialog(title: String, hasPin: Boolean, onSave: (String) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
@@ -42,13 +41,13 @@ fun SetPinDialog(title: String, hasPin: Boolean, onSave: (String) -> Unit, onRem
         } },
         confirmButton = { Button({ if (pin.isNotEmpty()) onSave(pin) }) { Text("Сохранить") } },
         dismissButton = { TextButton(onDismiss) { Text("Отмена") } })
-    if (pickCol) ColorPickerDialog("Цвет папки", color, false, onPick = { color = it; pickCol = false }, onDismiss = { pickCol = false })
 }
 @Composable
 fun FolderEditDialog(folder: Folder?, onSave: (String, String, String, Boolean) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit) {
     val c = LocalBlColors.current; var name by remember { mutableStateOf(folder?.name ?: "") }
     var color by remember { mutableStateOf(folder?.color ?: FolderColorPresets.first()) }
     var pin by remember { mutableStateOf("") }; var removePin by remember { mutableStateOf(false) }; var pickCol by remember { mutableStateOf(false) }
+    if (pickCol) ColorPickerDialog("Цвет папки", color, false, onPick = { color = it; pickCol = false }, onDismiss = { pickCol = false })
     AlertDialog(onDismissRequest = onDismiss, containerColor = c.surface, titleContentColor = c.text,
         title = { Text(if (folder == null) "Новая папка" else "Папка") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -66,7 +65,6 @@ fun FolderEditDialog(folder: Folder?, onSave: (String, String, String, Boolean) 
         } },
         confirmButton = { Button({ onSave(name, color, pin, removePin) }) { Text("Сохранить") } },
         dismissButton = { TextButton(onDismiss) { Text("Отмена") } })
-    if (pickCol) ColorPickerDialog("Цвет папки", color, false, onPick = { color = it; pickCol = false }, onDismiss = { pickCol = false })
 }
 @Composable
 fun FolderPickerDialog(folders: List<Folder>, title: String, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
