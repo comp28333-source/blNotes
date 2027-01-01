@@ -14,15 +14,14 @@ object HtmlCodec {
         .replace("&#x27;", "'").replace("&amp;", "&")
     private fun cssColorToHex(raw: String?): String? {
         val v = raw?.trim()?.lowercase() ?: return null
-        if (v.startsWith("#") && (v.length == 4 || v.length == 7)) {
+        if (v.startsWith("#") && (v.length == 4 || v.length == 7 || v.length == 9)) {
             if (v.length == 4) return "#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}".uppercase()
             return v.uppercase()
         }
         if (v.startsWith("rgb")) {
-            val n = Regex("\\d+").findAll(v).mapNotNull { it.value.toIntOrNull() }.toList()
-            if (n.size >= 3) return "#%02X%02X%02X".format(
-                n[0].coerceIn(0, 255), n[1].coerceIn(0, 255), n[2].coerceIn(0, 255)
-            )
+            val n = Regex("[\\d.]+").findAll(v).mapNotNull { it.value.toFloatOrNull() }.toList()
+            if (n.size >= 4) { val a = if (n[3] <= 1f) (n[3] * 255).toInt() else n[3].toInt(); return "#%02X%02X%02X%02X".format(a.coerceIn(0,255), n[0].toInt().coerceIn(0,255), n[1].toInt().coerceIn(0,255), n[2].toInt().coerceIn(0,255)) }
+            if (n.size >= 3) return "#%02X%02X%02X".format(n[0].toInt().coerceIn(0,255), n[1].toInt().coerceIn(0,255), n[2].toInt().coerceIn(0,255))
         }
         return null
     }

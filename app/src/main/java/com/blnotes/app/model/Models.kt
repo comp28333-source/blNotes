@@ -61,10 +61,12 @@ data class TableStyle(
     val useMenuColors: Boolean = true, val colors: TableColors = TableColors()
 )
 @Immutable @Serializable
+data class CellStyle(val bg: String? = null, val text: String? = null, val bold: Boolean? = null)
+@Immutable @Serializable
 data class TableData(
     val title: String = "Таблица", val headers: List<String> = listOf("Столбец 1", "Столбец 2"),
     val rows: List<List<String>> = listOf(listOf("", ""), listOf("", "")),
-    val colWidths: List<Int> = listOf(120, 120), val style: TableStyle = TableStyle()
+    val colWidths: List<Int> = listOf(120, 120), val style: TableStyle = TableStyle(), val cellStyles: Map<String, CellStyle> = emptyMap()
 )
 @Immutable @Serializable
 data class SyncConfig(
@@ -74,7 +76,7 @@ data class SyncConfig(
 @Immutable @Serializable
 data class UiPrefs(
     val viewMode: String = "list", val sortBy: String = "updated",
-    val theme: String = "system", val biometricEnabled: Boolean = false
+    val theme: String = "system", val biometricEnabled: Boolean = false, val toolbarPos: String = "bottom"
 )
 sealed interface FilterMode {
     data object All : FilterMode

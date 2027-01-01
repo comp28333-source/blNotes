@@ -12,7 +12,7 @@ import com.blnotes.app.ui.theme.*
 
 @Composable
 fun TableSettingsDialog(data: TableData, onPickImage: () -> Unit, onUpdate: (TableData) -> Unit, onDismiss: () -> Unit) {
-    val c = LocalBlColors.current; var tab by remember { mutableIntStateOf(0) }; val st = data.style
+    val c = LocalBlColors.current; var tab by remember { mutableIntStateOf(0) }; var cpIdx by remember { mutableStateOf<Int?>(null) }; val st = data.style
     fun updSt(f: (TableStyle) -> TableStyle) = onUpdate(data.copy(style = f(data.style)))
     AlertDialog(onDismissRequest = onDismiss, containerColor = c.surface, titleContentColor = c.text,
         title = { Text("Настройки: ${data.title}", maxLines = 1) },
@@ -30,7 +30,7 @@ fun TableSettingsDialog(data: TableData, onPickImage: () -> Unit, onUpdate: (Tab
                     Text("Глубина: ${st.depth}"); Slider(st.depth.toFloat(), { v -> updSt { it.copy(depth = v.toInt()) } }, valueRange = 0f..12f)
                     Text("Скругление: ${st.radius}"); Slider(st.radius.toFloat(), { v -> updSt { it.copy(radius = v.toInt()) } }, valueRange = 0f..20f)
                     Text("Отступ: ${st.pad}"); Slider(st.pad.toFloat(), { v -> updSt { it.copy(pad = v.toInt()) } }, valueRange = 4f..18f)
-                    Text("Рамка: ${st.borderWidth}"); Slider(st.borderWidth.toFloat(), { v -> updSt { it.copy(borderWidth = v.toInt()) } }, valueRange = 0f..3f)
+                    Text("Толщина границ: ${st.borderWidth}px"); Slider(st.borderWidth.toFloat(), { v -> updSt { it.copy(borderWidth = v.toInt()) } }, valueRange = 0f..6f)
                     Text("Карточка: ${st.cardOpacity}%"); Slider(st.cardOpacity.toFloat(), { v -> updSt { it.copy(cardOpacity = v.toInt()) } }, valueRange = 0f..100f)
                     Text("Клетки: ${st.cellsOpacity}%"); Slider(st.cellsOpacity.toFloat(), { v -> updSt { it.copy(cellsOpacity = v.toInt()) } }, valueRange = 10f..100f)
                     Text("Фон: ${st.bgOpacity}%"); Slider(st.bgOpacity.toFloat(), { v -> updSt { it.copy(bgOpacity = v.toInt()) } }, valueRange = 0f..100f)
@@ -77,15 +77,13 @@ fun TableSettingsDialog(data: TableData, onPickImage: () -> Unit, onUpdate: (Tab
                         Text("Цвета темы меню", modifier = Modifier.weight(1f), color = c.text)
                         Switch(st.useMenuColors, { v -> updSt { it.copy(useMenuColors = v) } })
                     }
-                    listOf("Фон блока","Карточка","Фон шапки","Текст шапки","Фон 1 стб",
-                        "Текст 1 стб","Фон клеток","Текст клеток","Зебра","Рамка").forEachIndexed { idx, lbl ->
-                        val hex = tcGet(st.colors, idx); var field by remember(hex) { mutableStateOf(hex) }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(parseHexColor(field)).border(1.dp, c.border, RoundedCornerShape(6.dp)))
-                            Text(lbl, modifier = Modifier.weight(1f), fontSize = 12.sp, color = c.text)
-                            OutlinedTextField(field, { nv -> field = nv
-                                if (nv.matches(Regex("#[0-9A-Fa-f]{6}"))) updSt { it.copy(colors = tcSet(it.colors, idx, nv.uppercase())) }
-                            }, singleLine = true, modifier = Modifier.width(108.dp))
+                    listOf(9 to "Цвет границ", 7 to "Цвет текста ячеек", 6 to "Заливка ячеек", 8 to "Заливка зебры",
+                        2 to "Фон шапки", 3 to "Текст шапки", 4 to "Фон 1 стб", 5 to "Текст 1 стб", 1 to "Карточка", 0 to "Фон блока").forEach { (idx, lbl) ->
+                        val hex = tcGet(st.colors, idx)
+                        Row(Modifier.fillMaxWidth().clickable { cpIdx = idx }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(parseHexColor(hex)).border(1.dp, c.border, RoundedCornerShape(6.dp)))
+                            Text(lbl, modifier = Modifier.weight(1f), fontSize = 13.sp, color = c.text)
+                            Text(hex, fontSize = 11.sp, color = c.textMuted)
                         }
                     }
                 }
@@ -97,6 +95,7 @@ fun TableSettingsDialog(data: TableData, onPickImage: () -> Unit, onUpdate: (Tab
         } },
         confirmButton = { Button(onDismiss) { Text("Готово") } }
     )
+    cpIdx?.let { idx -> ColorPickerDialog("Цвет таблицы", tcGet(st.colors, idx), true, false, null, { hx -> updSt { it.copy(useMenuColors = false, colors = tcSet(it.colors, idx, hx)) }; cpIdx = null }, { cpIdx = null }) }
 }
 private fun tcGet(x: TableColors, i: Int) = listOf(x.bg,x.card,x.headBg,x.headText,x.col1Bg,x.col1Text,x.cellBg,x.cellText,x.cellAlt,x.border)[i]
 private fun tcSet(x: TableColors, i: Int, v: String) = when (i) {

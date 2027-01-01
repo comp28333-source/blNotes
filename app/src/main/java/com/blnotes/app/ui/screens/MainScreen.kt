@@ -35,7 +35,7 @@ private fun NoteCard(n: NoteMeta, locked: Boolean, selected: Boolean, onClick: (
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.border),
         modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         Row(Modifier.height(IntrinsicSize.Min)) {
-            if (n.bg != "theme") Box(Modifier.width(5.dp).fillMaxHeight().background(parseHexColor(n.bg).copy(alpha = 0.9f)))
+            if (n.bg != "theme" && n.bg != "transparent") Box(Modifier.width(5.dp).fillMaxHeight().background(parseHexColor(n.bg).copy(alpha = 0.9f)))
             Column(Modifier.padding(12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (locked) "🔒 Заметка защищена паролем" else n.previewTitle, color = txtC,

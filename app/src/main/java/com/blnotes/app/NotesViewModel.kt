@@ -15,7 +15,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     val uiPrefs = MutableStateFlow(UiPrefs()); val syncCfg = MutableStateFlow(SyncConfig())
     val folders = MutableStateFlow<List<Folder>>(emptyList())
     val notes = MutableStateFlow<List<NoteMeta>>(emptyList())
-    val filter = MutableStateFlow<FilterMode>(FilterMode.All)
+    val filter = MutableStateFlow<FilterMode>(FilterMode.Unfiled)
     val searchQuery = MutableStateFlow(""); val searchMatches = MutableStateFlow<Set<String>>(emptySet())
     val unlockedFolders = MutableStateFlow<Set<String>>(emptySet())
     val unlockedNotes = MutableStateFlow<Set<String>>(emptySet())
