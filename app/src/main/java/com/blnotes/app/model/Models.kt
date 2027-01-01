@@ -61,7 +61,7 @@ data class TableStyle(
     val useMenuColors: Boolean = true, val colors: TableColors = TableColors()
 )
 @Immutable @Serializable
-data class CellStyle(val bg: String? = null, val text: String? = null, val bold: Boolean? = null)
+data class CellStyle(val bg: String? = null, val text: String? = null, val bold: Boolean? = null, val italic: Boolean? = null, val fontSize: Int? = null, val align: String? = null)
 @Immutable @Serializable
 data class TableData(
     val title: String = "Таблица", val headers: List<String> = listOf("Столбец 1", "Столбец 2"),

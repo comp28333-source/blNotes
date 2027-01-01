@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import com.blnotes.app.model.*
@@ -62,10 +62,10 @@ fun CreateTableDialog(onDismiss: () -> Unit, onCreate: (TableData) -> Unit) {
     )
 }
 @Composable
-private fun TblChip(txt: String, onClick: () -> Unit) {
+private fun TblChip(txt: String, active: Boolean = false, onClick: () -> Unit) {
     val c = LocalBlColors.current
-    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(c.surfaceAlt).clickable(onClick = onClick)
-        .padding(horizontal = 7.dp, vertical = 4.dp)) { Text(txt, color = c.text, fontSize = 11.sp, fontWeight = FontWeight.Medium) }
+    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(if (active) c.accent else c.surfaceAlt).clickable(onClick = onClick)
+        .padding(horizontal = 7.dp, vertical = 4.dp)) { Text(txt, color = if (active) c.accentContrast else c.text, fontSize = 11.sp, fontWeight = FontWeight.Medium) }
 }
 private fun stepDeleteTable(d: TableData, hi: Pair<Int, Int>?, setHi: (Pair<Int, Int>?) -> Unit,
     onUpdate: (TableData) -> Unit, onDelete: () -> Unit) {
@@ -90,7 +90,8 @@ private fun textAlignOf(a: String) = when (a) { "center" -> TextAlign.Center; "r
 @Composable
 fun TableWidget(data: TableData, editable: Boolean, onUpdate: (TableData) -> Unit,
     onDelete: () -> Unit, onExportCsv: () -> Unit, onOpenSettings: () -> Unit) {
-    val c = LocalBlColors.current; var hiCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }; var focCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }; var cellDlg by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val c = LocalBlColors.current; var hiCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }; var focCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }; var multiMode by remember { mutableStateOf(false) }
+    var selCells by remember { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }; var cellDlg by remember { mutableStateOf<Set<Pair<Int, Int>>?>(null) }
     val st = data.style; val tc = st.colors
     val cardBg = (if (st.useMenuColors) c.surface else parseHexColor(tc.card)).copy(alpha = st.cardOpacity / 100f)
     val outerBg = (if (st.useMenuColors) c.bg else parseHexColor(tc.bg)).copy(alpha = st.bgOpacity / 100f)
@@ -99,8 +100,7 @@ fun TableWidget(data: TableData, editable: Boolean, onUpdate: (TableData) -> Uni
     Surface(shape = shape, color = outerBg, shadowElevation = if (st.volume == "raised") st.depth.dp else 0.dp,
         border = BorderStroke(st.borderWidth.dp, borderC), modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Box {
-            if (bgImg != null) Image(bgImg, null, contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize().clip(shape), alpha = st.bgOpacity / 100f)
+            if (bgImg != null) Image(bgImg, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().clip(shape), alpha = st.bgOpacity / 100f)
             Column(Modifier.background(cardBg).padding(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${data.title} (${data.rows.size}×${data.headers.size})", color = c.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -113,26 +113,44 @@ fun TableWidget(data: TableData, editable: Boolean, onUpdate: (TableData) -> Uni
                             rows = data.rows.map { it.dropLast(1) }, colWidths = data.colWidths.dropLast(1))) }
                     }
                 }
-                if (editable) Row(Modifier.padding(top = 4.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TblChip("CSV", onExportCsv)
-                    TblChip("⌫ Яч.") { stepDeleteTable(data, hiCell, { hiCell = it }, onUpdate, onDelete) }
-                    TblChip("🎨 Яч.") { cellDlg = focCell ?: (0 to 0) }; TblChip("⚙", onOpenSettings); TblChip("🗑", onDelete)
+                if (editable) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TblChip("CSV", onClick = onExportCsv); TblChip("⌫ Яч.") { stepDeleteTable(data, hiCell, { hiCell = it }, onUpdate, onDelete) }
+                    TblChip(if (multiMode) "✓ Выдел. (${selCells.size})" else "☑ Выдел.", multiMode) {
+                        multiMode = !multiMode; if (!multiMode) selCells = emptySet() else focCell?.let { selCells = setOf(it) }
+                    }
+                    val tgtCnt = if (multiMode && selCells.isNotEmpty()) selCells.size else 1
+                    TblChip("🎨 ($tgtCnt)") { cellDlg = if (multiMode && selCells.isNotEmpty()) selCells else setOf(focCell ?: (0 to 0)) }
+                    TblChip("⚙", onClick = onOpenSettings); TblChip("🗑", onClick = onDelete)
+                }
+                if (editable && multiMode) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TblChip("Диапазон") { if (selCells.size >= 2) {
+                        val r1 = selCells.minOf { it.first }; val r2 = selCells.maxOf { it.first }
+                        val c1 = selCells.minOf { it.second }; val c2 = selCells.maxOf { it.second }
+                        selCells = (r1..r2).flatMap { rr -> (c1..c2).map { cc -> rr to cc } }.toSet()
+                    } }
+                    TblChip("Все") { selCells = (-1 until data.rows.size).flatMap { rr -> data.headers.indices.map { cc -> rr to cc } }.toSet() }
+                    TblChip("Очист.") { if (selCells.isNotEmpty()) onUpdate(data.copy(
+                        headers = data.headers.mapIndexed { ci, v -> if ((-1 to ci) in selCells) "" else v },
+                        rows = data.rows.mapIndexed { ri, rr -> rr.mapIndexed { ci, v -> if ((ri to ci) in selCells) "" else v } })) }
+                    TblChip("Сброс") { selCells = emptySet() }
                 }
                 val curBrush = rememberBlinkingCursor(c.accent)
-                Column(Modifier.horizontalScroll(rememberScrollState())) {
+                Column(Modifier.padding(top = 4.dp).horizontalScroll(rememberScrollState())) {
                     val hBg = (if (st.useMenuColors) c.surfaceAlt else parseHexColor(tc.headBg)).copy(alpha = st.cellsOpacity / 100f)
                     val hTxt = if (st.useMenuColors) c.text else parseHexColor(tc.headText)
                     Row { data.headers.forEachIndexed { ci, h ->
                         val w = data.colWidths.getOrElse(ci) { 110 }.dp; val cs = data.cellStyles["-1,$ci"]
                         val fBg = cs?.bg?.let { parseHexColor(it) } ?: hBg; val fTxt = cs?.text?.let { parseHexColor(it) } ?: hTxt
-                        val isFoc = editable && focCell == (-1 to ci)
-                        Box(Modifier.width(w).background(fBg).border(if (isFoc) 2.dp else 0.5.dp, if (isFoc) c.accent else borderC).padding(st.pad.dp)) {
-                            val disp = if (st.headCaps) h.uppercase() else h
-                            BasicTextField(disp, { nv -> if (editable) onUpdate(data.copy(headers = data.headers.mapIndexed { i, v -> if (i == ci) nv else v })) },
-                                readOnly = !editable, cursorBrush = curBrush, textStyle = TextStyle(color = fTxt, fontSize = st.headFontSize.sp,
-                                    fontWeight = if (cs?.bold ?: st.headBold) FontWeight.Bold else FontWeight.Normal, textAlign = textAlignOf(st.headAlign)),
+                        val isSel = multiMode && (-1 to ci) in selCells; val isFoc = editable && !multiMode && focCell == (-1 to ci)
+                        Box(Modifier.width(w).background(fBg).then(if (isSel) Modifier.background(c.accent.copy(0.22f)) else Modifier)
+                            .border(if (isSel || isFoc) 2.dp else 0.5.dp, if (isSel || isFoc) c.accent else borderC)
+                            .clickable(enabled = editable && multiMode) { val p = -1 to ci; selCells = if (p in selCells) selCells - p else selCells + p }.padding(st.pad.dp)) {
+                            BasicTextField(if (st.headCaps) h.uppercase() else h, { nv -> if (editable) onUpdate(data.copy(headers = data.headers.mapIndexed { i, v -> if (i == ci) nv else v })) },
+                                enabled = !multiMode, readOnly = !editable, cursorBrush = curBrush, textStyle = TextStyle(color = fTxt, fontSize = (cs?.fontSize ?: st.headFontSize).sp,
+                                    fontWeight = if (cs?.bold ?: st.headBold) FontWeight.Bold else FontWeight.Normal,
+                                    fontStyle = if (cs?.italic == true) FontStyle.Italic else FontStyle.Normal, textAlign = textAlignOf(cs?.align ?: st.headAlign)),
                                 modifier = Modifier.fillMaxWidth().padding(end = 6.dp).onFocusChanged { if (it.isFocused) focCell = -1 to ci })
-                            if (editable) Box(Modifier.align(Alignment.CenterEnd).width(8.dp).height(22.dp)
+                            if (editable && !multiMode) Box(Modifier.align(Alignment.CenterEnd).width(8.dp).height(22.dp)
                                 .pointerInput(ci) { detectHorizontalDragGestures { _, dx ->
                                     val nw = data.colWidths.toMutableList(); while (nw.size <= ci) nw.add(110)
                                     nw[ci] = (nw[ci] + (dx / density).toInt()).coerceIn(60, 420); onUpdate(data.copy(colWidths = nw))
@@ -146,16 +164,19 @@ fun TableWidget(data: TableData, editable: Boolean, onUpdate: (TableData) -> Uni
                                 st.zebra && ri % 2 == 1 -> if (st.useMenuColors) c.surfaceAlt.copy(alpha = 0.5f) else parseHexColor(tc.cellAlt)
                                 else -> if (st.useMenuColors) c.surface else parseHexColor(tc.cellBg) }.copy(alpha = st.cellsOpacity / 100f)
                             val cTxt = if (isCol1) (if (st.useMenuColors) c.text else parseHexColor(tc.col1Text)) else (if (st.useMenuColors) c.text else parseHexColor(tc.cellText))
-                            val cs = data.cellStyles["$ri,$ci"]; val isHi = hiCell == ri to ci; val isFoc = editable && focCell == ri to ci
+                            val cs = data.cellStyles["$ri,$ci"]; val isHi = hiCell == ri to ci
+                            val isSel = multiMode && (ri to ci) in selCells; val isFoc = editable && !multiMode && focCell == ri to ci
                             val fBg = cs?.bg?.let { parseHexColor(it) } ?: cBg; val fTxt = cs?.text?.let { parseHexColor(it) } ?: cTxt
-                            val bdr = when { isHi -> c.danger; isFoc -> c.accent; else -> borderC }; val bw = if (isHi || isFoc) 2.dp else 0.5.dp
-                            Box(Modifier.width(w).background(fBg).border(bw, bdr).padding(st.pad.dp)) {
+                            val bdr = when { isHi -> c.danger; isSel || isFoc -> c.accent; else -> borderC }; val bw = if (isHi || isSel || isFoc) 2.dp else 0.5.dp
+                            Box(Modifier.width(w).background(fBg).then(if (isSel) Modifier.background(c.accent.copy(0.22f)) else Modifier).border(bw, bdr)
+                                .clickable(enabled = editable && multiMode) { val p = ri to ci; selCells = if (p in selCells) selCells - p else selCells + p }.padding(st.pad.dp)) {
                                 BasicTextField(if (isCol1 && st.col1Caps) cell.uppercase() else cell, { nv -> if (editable) { hiCell = null
                                     onUpdate(data.copy(rows = data.rows.mapIndexed { r2, rr -> if (r2 == ri) rr.mapIndexed { c2, vv -> if (c2 == ci) nv else vv } else rr }))
-                                } }, readOnly = !editable, cursorBrush = curBrush, textStyle = TextStyle(color = fTxt,
-                                    fontSize = (if (isCol1) st.col1FontSize else st.cellFontSize).sp,
+                                } }, enabled = !multiMode, readOnly = !editable, cursorBrush = curBrush, textStyle = TextStyle(color = fTxt,
+                                    fontSize = (cs?.fontSize ?: if (isCol1) st.col1FontSize else st.cellFontSize).sp,
                                     fontWeight = if (cs?.bold == true || (cs?.bold == null && isCol1 && st.col1Bold)) FontWeight.Bold else FontWeight.Normal,
-                                    textAlign = textAlignOf(if (isCol1) st.col1Align else st.align)),
+                                    fontStyle = if (cs?.italic == true) FontStyle.Italic else FontStyle.Normal,
+                                    textAlign = textAlignOf(cs?.align ?: if (isCol1) st.col1Align else st.align)),
                                     modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) focCell = ri to ci })
                             }
                         } }
@@ -164,28 +185,40 @@ fun TableWidget(data: TableData, editable: Boolean, onUpdate: (TableData) -> Uni
             }
         }
     }
-    cellDlg?.let { (r0, c0) ->
-        val key = "$r0,$c0"; val cur = data.cellStyles[key] ?: CellStyle(); var cpMode by remember { mutableStateOf<String?>(null) }
-        val ttl = if (r0 == -1) "Шапка, столбец ${c0 + 1}" else "Строка ${r0 + 1}, столбец ${c0 + 1}"
-        fun applyBulk(keys: List<String>, stNew: CellStyle) = onUpdate(data.copy(cellStyles = data.cellStyles + keys.associateWith { stNew }))
+    cellDlg?.let { targets ->
+        val firstKey = targets.first().let { "${it.first},${it.second}" }
+        val sample = data.cellStyles[firstKey] ?: CellStyle(); var cpMode by remember { mutableStateOf<String?>(null) }
+        val ttl = if (targets.size > 1) "Выделено ячеек: ${targets.size}" else targets.first().let { if (it.first == -1) "Шапка, стб ${it.second+1}" else "Ячейка [${it.first+1}, ${it.second+1}]" }
+        fun updAll(fn: (CellStyle) -> CellStyle) {
+            val m = data.cellStyles.toMutableMap(); targets.forEach { (r, col) -> val k = "$r,$col"; m[k] = fn(m[k] ?: CellStyle()) }
+            onUpdate(data.copy(cellStyles = m))
+        }
         AlertDialog(onDismissRequest = { cellDlg = null }, containerColor = c.surface, titleContentColor = c.text, title = { Text(ttl) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ cpMode = "bg" }, Modifier.fillMaxWidth()) { Text("Цвет заливки") }
-                OutlinedButton({ cpMode = "txt" }, Modifier.fillMaxWidth()) { Text("Цвет текста") }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Жирный текст", modifier = Modifier.weight(1f), color = c.text)
-                    Switch(cur.bold == true, { b -> onUpdate(data.copy(cellStyles = data.cellStyles + (key to cur.copy(bold = b)))) })
-                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton({ applyBulk((0 until data.headers.size).map { "$r0,$it" }, cur) }, Modifier.weight(1f)) { Text("Вся строка", fontSize = 11.sp) }
-                    OutlinedButton({ applyBulk((-1 until data.rows.size).map { "$it,$c0" }, cur) }, Modifier.weight(1f)) { Text("Весь столбец", fontSize = 11.sp) }
+                    OutlinedButton({ cpMode = "bg" }, Modifier.weight(1f)) { Text("Заливка", fontSize = 12.sp) }
+                    OutlinedButton({ cpMode = "txt" }, Modifier.weight(1f)) { Text("Цвет текста", fontSize = 12.sp) }
                 }
-                TextButton({ onUpdate(data.copy(cellStyles = data.cellStyles - key)); cellDlg = null }) { Text("Сбросить стиль ячейки", color = c.danger) }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(sample.bold == true, { updAll { it.copy(bold = !(sample.bold == true)) } }, { Text("Ж") })
+                    FilterChip(sample.italic == true, { updAll { it.copy(italic = !(sample.italic == true)) } }, { Text("К") })
+                    listOf("left" to "Л", "center" to "Ц", "right" to "П").forEach { (a, l) ->
+                        FilterChip(sample.align == a, { updAll { it.copy(align = a) } }, { Text(l) }) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Шрифт: ${sample.fontSize ?: st.cellFontSize}px", color = c.text, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                    OutlinedButton({ updAll { it.copy(fontSize = ((it.fontSize ?: st.cellFontSize) - 1).coerceIn(9, 28)) } }) { Text("-") }
+                    OutlinedButton({ updAll { it.copy(fontSize = ((it.fontSize ?: st.cellFontSize) + 1).coerceIn(9, 28)) } }) { Text("+") }
+                }
+                if (targets.size == 1) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val (r0, c0) = targets.first()
+                    OutlinedButton({ val m = data.cellStyles.toMutableMap(); data.headers.indices.forEach { m["$r0,$it"] = sample }; onUpdate(data.copy(cellStyles = m)) }, Modifier.weight(1f)) { Text("Вся строка", fontSize = 11.sp) }
+                    OutlinedButton({ val m = data.cellStyles.toMutableMap(); (-1 until data.rows.size).forEach { m["$it,$c0"] = sample }; onUpdate(data.copy(cellStyles = m)) }, Modifier.weight(1f)) { Text("Весь столбец", fontSize = 11.sp) }
+                }
+                TextButton({ val keys = targets.map { "${it.first},${it.second}" }.toSet(); onUpdate(data.copy(cellStyles = data.cellStyles - keys)); cellDlg = null }) { Text("Сбросить стиль", color = c.danger) }
             } }, confirmButton = { TextButton({ cellDlg = null }) { Text("Готово") } })
-        cpMode?.let { md -> ColorPickerDialog(if (md == "bg") "Заливка ($ttl)" else "Текст ($ttl)",
-            (if (md == "bg") cur.bg else cur.text) ?: "#222936", true, true,
-            { onUpdate(data.copy(cellStyles = data.cellStyles + (key to if (md == "bg") cur.copy(bg = null) else cur.copy(text = null)))); cpMode = null },
-            { hx -> onUpdate(data.copy(cellStyles = data.cellStyles + (key to if (md == "bg") cur.copy(bg = hx) else cur.copy(text = hx)))); cpMode = null },
-            { cpMode = null }) }
+        cpMode?.let { md -> ColorPickerDialog(if (md == "bg") "Заливка ($ttl)" else "Текст ($ttl)", (if (md == "bg") sample.bg else sample.text) ?: "#222936", true, true,
+            { updAll { if (md == "bg") it.copy(bg = null) else it.copy(text = null) }; cpMode = null },
+            { hx -> updAll { if (md == "bg") it.copy(bg = hx) else it.copy(text = hx) }; cpMode = null }, { cpMode = null }) }
     }
 }
