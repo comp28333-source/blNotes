@@ -156,9 +156,11 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         val id = activeNoteId.value ?: return
         val m = notes.value.find { it.id == id } ?: return
         val html = HtmlCodec.blocksToHtml(activeBlocks.value)
-        val n = BackupNote(id, html, System.currentTimeMillis(), m.favorite, m.pinned,
-            m.trashedAt, m.bg, m.folderId, m.baseFontSize, m.baseFontFamily, m.pinHash)
-        viewModelScope.launch { repo.saveNoteFull(n); markUnsynced(); refreshAll() }
+        val now = System.currentTimeMillis(); val pr = HtmlCodec.extractPreview(html)
+        notes.value = notes.value.map { if (it.id == id) it.copy(updatedAt = now, previewTitle = pr.title, previewBody = pr.body,
+            checkDone = pr.checkDone, checkTotal = pr.checkTotal, tableBadges = pr.tableBadges, charCount = pr.charCount) else it }
+        val n = BackupNote(id, html, now, m.favorite, m.pinned, m.trashedAt, m.bg, m.folderId, m.baseFontSize, m.baseFontFamily, m.pinHash)
+        viewModelScope.launch { repo.saveNoteFull(n); markUnsynced() }
     }
     fun updateActiveMeta(transform: (NoteMeta) -> NoteMeta) = viewModelScope.launch {
         val m = notes.value.find { it.id == activeNoteId.value } ?: return@launch

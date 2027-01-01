@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
+private val cardDateFmt = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault())
 private fun filterLabel(f: FilterMode, folders: List<Folder>) = when (f) {
     FilterMode.All -> "Все заметки"; FilterMode.Unfiled -> "Без папки"; FilterMode.Favorites -> "Избранное"
     FilterMode.Trash -> "Корзина"; is FilterMode.ByFolder -> folders.find { it.id == f.folderId }?.name ?: "Папка"
@@ -30,7 +31,7 @@ private fun filterLabel(f: FilterMode, folders: List<Folder>) = when (f) {
 @Composable
 private fun NoteCard(n: NoteMeta, locked: Boolean, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val c = LocalBlColors.current; val bgC = noteSurfaceColor(n.bg, c); val txtC = noteTextColor(bgC, c)
-    val fmt = remember { SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()) }
+    val dateStr = remember(n.updatedAt) { cardDateFmt.format(Date(n.updatedAt)) }
     Surface(shape = RoundedCornerShape(12.dp), color = bgC,
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.border),
         modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
@@ -49,7 +50,7 @@ private fun NoteCard(n: NoteMeta, locked: Boolean, selected: Boolean, onClick: (
                     if (n.checkTotal > 0) Text("☑ ${n.checkDone}/${n.checkTotal}", color = c.accent, fontSize = 11.sp)
                     n.tableBadges.take(2).forEach { b -> Text("⊞ $b", color = c.accent, fontSize = 11.sp) }
                 }
-                Text(fmt.format(Date(n.updatedAt)), color = txtC.copy(alpha = 0.55f), fontSize = 11.sp)
+                Text(dateStr, color = txtC.copy(alpha = 0.55f), fontSize = 11.sp)
             }
         }
     }

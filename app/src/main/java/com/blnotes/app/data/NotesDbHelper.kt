@@ -5,7 +5,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 class NotesDbHelper(ctx: Context) : SQLiteOpenHelper(ctx, "blnotes.db", null, 1) {
     init { setWriteAheadLoggingEnabled(true) }
-    override fun onConfigure(db: SQLiteDatabase) { super.onConfigure(db); db.enableWriteAheadLogging() }
+    override fun onConfigure(db: SQLiteDatabase) { super.onConfigure(db); db.enableWriteAheadLogging(); db.execSQL("PRAGMA synchronous=NORMAL"); db.execSQL("PRAGMA temp_store=MEMORY"); db.execSQL("PRAGMA cache_size=-8000") }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE IF NOT EXISTS notes(
             id TEXT PRIMARY KEY, html TEXT NOT NULL, updated_at INTEGER NOT NULL,

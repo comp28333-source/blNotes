@@ -1,4 +1,5 @@
 package com.blnotes.app.ui.screens
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -16,7 +17,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import com.blnotes.app.NotesViewModel
@@ -169,6 +170,7 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
     val txtC = if (meta.bg == "transparent") c.text else noteTextColor(bgC, c)
     var showFmt by remember { mutableStateOf(true) }; var menuOpen by remember { mutableStateOf(false) }
     var focusedBlockId by remember { mutableStateOf(blocks.firstOrNull()?.id) }; var selRange by remember { mutableStateOf(TextRange.Zero) }
+    var pendBid by remember { mutableStateOf<String?>(null) }; var pendSel by remember { mutableStateOf(TextRange.Zero) }
     var typeSt by remember { mutableStateOf(TextSpanInfo(0, 0)) }; var createTblDlg by remember { mutableStateOf(false) }
     var tblSettingsId by remember { mutableStateOf<String?>(null) }; var folderDlgMode by remember { mutableStateOf<String?>(null) }
     var pinDlg by remember { mutableStateOf(false) }; var bgDlg by remember { mutableStateOf(false) }
@@ -221,7 +223,7 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
                     { fk -> if (selRange.length > 0) applySpan { it.copy(fontFamily = if (fk == "inherit") null else fk) } else vm.updateActiveMeta { it.copy(baseFontFamily = fk) } },
                     { v, rel -> if (selRange.length > 0) applySpan { it.copy(fontSize = if (rel) ((it.fontSize ?: meta.baseFontSize) + v).coerceIn(12, 42) else v) }
                         else vm.updateActiveMeta { it.copy(baseFontSize = if (rel) (it.baseFontSize + v).coerceIn(12, 42) else v) } },
-                    { colorDlgBg = it })
+                    { pendBid = focusedBlockId; pendSel = selRange; colorDlgBg = it })
             }
         }
     ) { pad ->
@@ -244,10 +246,10 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
                 Text("${vm.activePlainText().length} симв.", color = c.textMuted, fontSize = 11.sp)
             }
             if (editMode && showFmt && prefs.toolbarPos == "top") FormatBar(false, vm, meta, typeSt, curAl, undoCnt, redoCnt, lastTxtHex, lastBgHex, applySpan, onList, onAlign,
-                { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true }, onFont, onSize, { colorDlgBg = it })
+                { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true }, onFont, onSize, { pendBid = focusedBlockId; pendSel = selRange; colorDlgBg = it })
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (editMode && showFmt && prefs.toolbarPos == "left") FormatBar(true, vm, meta, typeSt, curAl, undoCnt, redoCnt, lastTxtHex, lastBgHex, applySpan, onList, onAlign,
-                    { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true }, onFont, onSize, { colorDlgBg = it })
+                    { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true }, onFont, onSize, { pendBid = focusedBlockId; pendSel = selRange; colorDlgBg = it })
                 LazyColumn(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(blocks, key = { _, b -> b.id }) { idx, blk -> when (blk) {
                         is TextBlock -> {
@@ -257,21 +259,20 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
                                 if (prefix.isNotEmpty()) Text(prefix, style = ts, modifier = Modifier.padding(end = 4.dp))
                                 if (!editMode) Text(buildRichAnnotated(blk.text, blk.spans, c.accent, true), style = ts, modifier = Modifier.weight(1f))
                                 else {
-                                    var tfv by remember(blk.id) { mutableStateOf(TextFieldValue(buildRichAnnotated(blk.text, blk.spans, c.accent, false), TextRange(blk.text.length))) }
-                                    LaunchedEffect(blk.text, blk.spans) {
-                                        val ann = buildRichAnnotated(blk.text, blk.spans, c.accent, false)
-                                        if (tfv.text != blk.text || tfv.annotatedString != ann) tfv = tfv.copy(annotatedString = ann,
-                                            selection = TextRange(tfv.selection.start.coerceIn(0, blk.text.length), tfv.selection.end.coerceIn(0, blk.text.length)))
-                                    }
+                                    var tfv by remember(blk.id) { mutableStateOf(TextFieldValue(blk.text, TextRange(blk.text.length))) }
+                                    LaunchedEffect(blk.text) { if (tfv.text != blk.text) tfv = TextFieldValue(blk.text, TextRange(tfv.selection.start.coerceIn(0, blk.text.length), tfv.selection.end.coerceIn(0, blk.text.length))) }
+                                    val ann = remember(blk.text, blk.spans, c.accent) { buildRichAnnotated(blk.text, blk.spans, c.accent, false) }
+                                    val curTr = rememberInfiniteTransition(label = "ec"); val curA by curTr.animateFloat(1f, 0.1f, infiniteRepeatable(tween(460), RepeatMode.Reverse), label = "eca")
                                     BasicTextField(tfv, { nv ->
                                         focusedBlockId = blk.id; selRange = nv.selection
-                                        var ns = shiftSpans(blk.text, nv.text, nv.selection.start, blk.spans)
-                                        val d = nv.text.length - blk.text.length
+                                        var ns = shiftSpans(blk.text, nv.text, nv.selection.start, blk.spans); val d = nv.text.length - blk.text.length
                                         if (d > 0 && (typeSt.bold || typeSt.italic || typeSt.underline || typeSt.strike || typeSt.code || typeSt.color != null || typeSt.bgColor != null || typeSt.fontSize != null || typeSt.fontFamily != null)) {
                                             ns = applySpanRange(ns, (nv.selection.start - d).coerceIn(0, nv.text.length), nv.selection.start.coerceIn(0, nv.text.length)) { typeSt }
                                         }
-                                        tfv = nv; vm.updateBlocks(blocks.map { if (it.id == blk.id) blk.copy(text = nv.text, spans = ns) else it })
-                                    }, textStyle = ts, cursorBrush = SolidColor(c.accent), modifier = Modifier.weight(1f).fillMaxWidth().let { if (idx == blocks.lastIndex) it.defaultMinSize(minHeight = 220.dp) else it })
+                                        tfv = nv; if (nv.text != blk.text) vm.updateBlocks(blocks.map { if (it.id == blk.id) blk.copy(text = nv.text, spans = ns) else it })
+                                    }, textStyle = ts, cursorBrush = SolidColor(c.accent.copy(alpha = curA)),
+                                        visualTransformation = VisualTransformation { TransformedText(ann, OffsetMapping.Identity) },
+                                        modifier = Modifier.weight(1f).fillMaxWidth().let { if (idx == blocks.lastIndex) it.defaultMinSize(minHeight = 220.dp) else it })
                                 }
                             }
                         }
@@ -301,7 +302,7 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
                     if (editMode && blocks.lastOrNull() !is TextBlock) item { TextButton({ vm.updateBlocks(blocks + TextBlock(HtmlCodec.newId(), "")) }) { Text("+ Абзац текста") } }
                 }
                 if (editMode && showFmt && prefs.toolbarPos == "right") FormatBar(true, vm, meta, typeSt, curAl, undoCnt, redoCnt, lastTxtHex, lastBgHex, applySpan, onList, onAlign,
-                    { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true }, onFont, onSize, { colorDlgBg = it })
+                    { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true }, onFont, onSize, { pendBid = focusedBlockId; pendSel = selRange; colorDlgBg = it })
             }
         }
     }
@@ -341,10 +342,13 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
     if (bgCustomCp) ColorPickerDialog("Фон заметки", if (meta.bg.startsWith("#")) meta.bg else "#1C222E", true, true,
         { vm.updateActiveMeta { it.copy(bg = "theme") }; bgCustomCp = false }, { hx -> vm.updateActiveMeta { it.copy(bg = hx) }; bgCustomCp = false }, { bgCustomCp = false })
     colorDlgBg?.let { isBg ->
+        fun applyPick(hx: String?) {
+            val useS = if (pendSel.length > 0) pendSel else selRange; val bid = pendBid ?: focusedBlockId ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
+            if (useS.length > 0) vm.updateBlocks(blocks.map { b -> if (b is TextBlock && b.id == bid) b.copy(spans = applySpanRange(b.spans, useS.min.coerceIn(0, b.text.length), useS.max.coerceIn(0, b.text.length)) { if (isBg) it.copy(bgColor = hx) else it.copy(color = hx) }) else b })
+            else typeSt = if (isBg) typeSt.copy(bgColor = hx) else typeSt.copy(color = hx)
+            colorDlgBg = null
+        }
         ColorPickerDialog(if (isBg) "Цвет маркера" else "Цвет текста", if (isBg) lastBgHex else lastTxtHex, true, true,
-            { applySpan { if (isBg) it.copy(bgColor = null) else it.copy(color = null) }; colorDlgBg = null },
-            { hx -> if (isBg) lastBgHex = hx else lastTxtHex = hx
-                applySpan { if (isBg) it.copy(bgColor = hx) else it.copy(color = hx) }; colorDlgBg = null },
-            { colorDlgBg = null })
+            { applyPick(null) }, { hx -> if (isBg) lastBgHex = hx else lastTxtHex = hx; applyPick(hx) }, { colorDlgBg = null })
     }
 }
