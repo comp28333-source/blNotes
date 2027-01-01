@@ -273,17 +273,23 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
                                 if (prefix.isNotEmpty()) Text(prefix, style = ts, modifier = Modifier.padding(end = 4.dp))
                                 if (!editMode) Text(buildRichAnnotated(blk.text, blk.spans, c.accent, true), style = ts, modifier = Modifier.weight(1f))
                                 else {
+                                    var lastSent by remember(blk.id) { mutableStateOf(blk.text) }
                                     var tfv by remember(blk.id) { mutableStateOf(TextFieldValue(blk.text, TextRange(blk.text.length))) }
-                                    LaunchedEffect(blk.text) { if (tfv.text != blk.text) tfv = TextFieldValue(blk.text, TextRange(tfv.selection.start.coerceIn(0, blk.text.length), tfv.selection.end.coerceIn(0, blk.text.length))) }
+                                    LaunchedEffect(blk.text) {
+                                        if (blk.text != lastSent) { lastSent = blk.text
+                                            tfv = TextFieldValue(blk.text, TextRange(tfv.selection.start.coerceIn(0, blk.text.length), tfv.selection.end.coerceIn(0, blk.text.length))) }
+                                    }
                                     val ann = remember(blk.text, blk.spans, c.accent) { buildRichAnnotated(blk.text, blk.spans, c.accent, false) }
                                     val curTr = rememberInfiniteTransition(label = "ec"); val curA by curTr.animateFloat(1f, 0.1f, infiniteRepeatable(tween(460), RepeatMode.Reverse), label = "eca")
                                     BasicTextField(tfv, { nv ->
-                                        focusedBlockId = blk.id; selRange = nv.selection
-                                        var ns = shiftSpans(blk.text, nv.text, nv.selection.start, blk.spans); val d = nv.text.length - blk.text.length
-                                        if (d > 0 && (typeSt.bold || typeSt.italic || typeSt.underline || typeSt.strike || typeSt.code || typeSt.color != null || typeSt.bgColor != null || typeSt.fontSize != null || typeSt.fontFamily != null)) {
-                                            ns = applySpanRange(ns, (nv.selection.start - d).coerceIn(0, nv.text.length), nv.selection.start.coerceIn(0, nv.text.length)) { typeSt }
+                                        focusedBlockId = blk.id; selRange = nv.selection; val oldT = tfv.text; tfv = nv
+                                        if (nv.text != oldT) { lastSent = nv.text
+                                            var ns = shiftSpans(oldT, nv.text, nv.selection.start, blk.spans); val d = nv.text.length - oldT.length
+                                            if (d > 0 && (typeSt.bold || typeSt.italic || typeSt.underline || typeSt.strike || typeSt.code || typeSt.color != null || typeSt.bgColor != null || typeSt.fontSize != null || typeSt.fontFamily != null)) {
+                                                ns = applySpanRange(ns, (nv.selection.start - d).coerceIn(0, nv.text.length), nv.selection.start.coerceIn(0, nv.text.length)) { typeSt }
+                                            }
+                                            vm.updateBlocks(blocks.map { if (it.id == blk.id) blk.copy(text = nv.text, spans = ns) else it })
                                         }
-                                        tfv = nv; if (nv.text != blk.text) vm.updateBlocks(blocks.map { if (it.id == blk.id) blk.copy(text = nv.text, spans = ns) else it })
                                     }, textStyle = ts, cursorBrush = SolidColor(c.accent.copy(alpha = curA)),
                                         visualTransformation = VisualTransformation { TransformedText(ann, OffsetMapping.Identity) },
                                         modifier = Modifier.weight(1f).fillMaxWidth().let { if (idx == blocks.lastIndex) it.defaultMinSize(minHeight = 220.dp) else it })
