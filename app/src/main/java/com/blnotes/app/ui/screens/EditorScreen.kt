@@ -279,19 +279,16 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
                                         if (blk.text != lastSent) { lastSent = blk.text
                                             tfv = TextFieldValue(blk.text, TextRange(tfv.selection.start.coerceIn(0, blk.text.length), tfv.selection.end.coerceIn(0, blk.text.length))) }
                                     }
-                                    val ann = remember(blk.text, blk.spans, c.accent) { buildRichAnnotated(blk.text, blk.spans, c.accent, false) }
-                                    val curTr = rememberInfiniteTransition(label = "ec"); val curA by curTr.animateFloat(1f, 0.1f, infiniteRepeatable(tween(460), RepeatMode.Reverse), label = "eca")
+                                    val vt = remember(blk.spans, c.accent) { VisualTransformation { inp -> TransformedText(buildRichAnnotated(inp.text, blk.spans, c.accent, false), OffsetMapping.Identity) } }
+                                    val hasTs = typeSt.bold || typeSt.italic || typeSt.underline || typeSt.strike || typeSt.code || typeSt.color != null || typeSt.bgColor != null || typeSt.fontSize != null || typeSt.fontFamily != null
                                     BasicTextField(tfv, { nv ->
                                         focusedBlockId = blk.id; selRange = nv.selection; val oldT = tfv.text; tfv = nv
                                         if (nv.text != oldT) { lastSent = nv.text
                                             var ns = shiftSpans(oldT, nv.text, nv.selection.start, blk.spans); val d = nv.text.length - oldT.length
-                                            if (d > 0 && (typeSt.bold || typeSt.italic || typeSt.underline || typeSt.strike || typeSt.code || typeSt.color != null || typeSt.bgColor != null || typeSt.fontSize != null || typeSt.fontFamily != null)) {
-                                                ns = applySpanRange(ns, (nv.selection.start - d).coerceIn(0, nv.text.length), nv.selection.start.coerceIn(0, nv.text.length)) { typeSt }
-                                            }
+                                            if (d > 0 && hasTs) ns = applySpanRange(ns, (nv.selection.start - d).coerceIn(0, nv.text.length), nv.selection.start.coerceIn(0, nv.text.length)) { typeSt }
                                             vm.updateBlocks(blocks.map { if (it.id == blk.id) blk.copy(text = nv.text, spans = ns) else it })
                                         }
-                                    }, textStyle = ts, cursorBrush = SolidColor(c.accent.copy(alpha = curA)),
-                                        visualTransformation = VisualTransformation { TransformedText(ann, OffsetMapping.Identity) },
+                                    }, textStyle = ts, cursorBrush = SolidColor(c.accent), visualTransformation = vt,
                                         modifier = Modifier.weight(1f).fillMaxWidth().let { if (idx == blocks.lastIndex) it.defaultMinSize(minHeight = 220.dp) else it })
                                 }
                             }

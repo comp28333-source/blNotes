@@ -27,11 +27,7 @@ import java.io.File
 import kotlin.math.*
 
 @Composable
-private fun rememberBlinkingCursor(col: Color): Brush {
-    val tr = rememberInfiniteTransition(label = "cur")
-    val a by tr.animateFloat(1f, 0.1f, infiniteRepeatable(tween(460), RepeatMode.Reverse), label = "ca")
-    return SolidColor(col.copy(alpha = a))
-}
+private fun rememberBlinkingCursor(col: Color): Brush = SolidColor(col)
 @Composable
 fun rememberTableBg(src: String): ImageBitmap? = remember(src) {
     if (src.isBlank()) null else runCatching {
