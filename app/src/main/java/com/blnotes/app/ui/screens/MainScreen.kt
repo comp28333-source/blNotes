@@ -181,12 +181,12 @@ fun MainScreen(vm: NotesViewModel, canBio: Boolean, onBio: (String, () -> Unit) 
         PinPromptDialog("Папка: ${f.name}", canBio && prefs.biometricEnabled,
             { onBio("Открыть папку") { vm.unlockFolderDirect(f.id); vm.setFilter(FilterMode.ByFolder(f.id)); pinTargetFolder = null } },
             { p -> val ok = vm.unlockFolderWithPin(f, p); if (ok) { vm.setFilter(FilterMode.ByFolder(f.id)); pinTargetFolder = null }; ok },
-            { pinTargetFolder = null })
+            { pinTargetFolder = null }, f.pinHash)
     }
     pinTargetNote?.let { n ->
         PinPromptDialog("Заметка защищена", canBio && prefs.biometricEnabled,
             { onBio("Открыть заметку") { vm.unlockNoteDirect(n.id); vm.openNote(n.id); pinTargetNote = null } },
             { p -> val ok = vm.unlockNoteWithPin(n, p); if (ok) { vm.openNote(n.id); pinTargetNote = null }; ok },
-            { pinTargetNote = null })
+            { pinTargetNote = null }, n.pinHash)
     }
 }
