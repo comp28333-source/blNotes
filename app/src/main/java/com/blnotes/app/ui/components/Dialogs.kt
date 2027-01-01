@@ -23,7 +23,7 @@ fun PinPromptDialog(title: String, canBio: Boolean, onBio: () -> Unit, onVerify:
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(pin, { pin = it; err = false }, label = { Text("PIN / пароль") }, singleLine = true,
                 visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { TextButton({ show = !show }) { Text(if (show) "Скр." else "Пок.", fontSize = 11.sp) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-            if (err) Text("Неверный пароль" + if (debugHash.isNotEmpty()) " [$debugHash]" else "", color = c.danger, fontSize = 12.sp)
+            if (err) Text("Неверный пароль", color = c.danger, fontSize = 12.sp)
             if (canBio) OutlinedButton(onBio, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Fingerprint, null); Spacer(Modifier.width(6.dp)); Text("Биометрия")
             }
