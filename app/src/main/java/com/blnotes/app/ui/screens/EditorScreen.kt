@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.BasicTextField
+private class SelHold(var bid: String? = null, var range: TextRange = TextRange.Zero)
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
@@ -17,7 +18,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
-import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import com.blnotes.app.NotesViewModel
@@ -173,7 +173,7 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
     val bgC = if (meta.bg == "transparent") c.bg else noteSurfaceColor(meta.bg, c)
     val txtC = if (meta.bg == "transparent") c.text else noteTextColor(bgC, c)
     var showFmt by remember { mutableStateOf(true) }; var menuOpen by remember { mutableStateOf(false) }
-    var focusedBlockId by remember { mutableStateOf(blocks.firstOrNull()?.id) }; var selRange by remember { mutableStateOf(TextRange.Zero) }
+    val selH = remember { SelHold(blocks.firstOrNull()?.id) }; var focusedBlockId by remember { mutableStateOf(blocks.firstOrNull()?.id) }
     var pendBid by remember { mutableStateOf<String?>(null) }; var pendSel by remember { mutableStateOf(TextRange.Zero) }
     var typeSt by remember { mutableStateOf(TextSpanInfo(0, 0)) }; var createTblDlg by remember { mutableStateOf(false) }
     var tblSettingsId by remember { mutableStateOf<String?>(null) }; var folderDlgMode by remember { mutableStateOf<String?>(null) }
@@ -182,7 +182,7 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
     var colorDlgBg by remember { mutableStateOf<Boolean?>(null) }
     var lastTxtHex by remember { mutableStateOf("#EF4444") }; var lastBgHex by remember { mutableStateOf("#FACC15") }
     val applyLiveCol: (Boolean, String?) -> Unit = { isBg, hx ->
-        val useS = if (pendSel.length > 0) pendSel else selRange; val bid = pendBid ?: focusedBlockId ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
+        val useS = if (pendSel.length > 0) pendSel else selH.range; val bid = pendBid ?: selH.bid ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
         if (useS.length > 0) vm.updateBlocks(blocks.map { b -> if (b is TextBlock && b.id == bid) b.copy(spans = applySpanRange(b.spans, useS.min.coerceIn(0, b.text.length), useS.max.coerceIn(0, b.text.length)) { if (isBg) it.copy(bgColor = hx) else it.copy(color = hx) }) else b })
         else typeSt = if (isBg) typeSt.copy(bgColor = hx) else typeSt.copy(color = hx)
     }
@@ -191,8 +191,8 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
         else typeSt = if (isBg) typeSt.copy(bgColor = if (typeSt.bgColor == null) lastBgHex else null) else typeSt.copy(color = if (typeSt.color == null) lastTxtHex else null)
     }
     val applySpan: ((TextSpanInfo) -> TextSpanInfo) -> Unit = { fn ->
-        if (selRange.length > 0) { val bid = focusedBlockId ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
-            vm.updateBlocks(blocks.map { b -> if (b is TextBlock && b.id == bid) b.copy(spans = applySpanRange(b.spans, selRange.min.coerceIn(0, b.text.length), selRange.max.coerceIn(0, b.text.length), fn)) else b })
+        if (selH.range.length > 0) { val bid = selH.bid ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
+            vm.updateBlocks(blocks.map { b -> if (b is TextBlock && b.id == bid) b.copy(spans = applySpanRange(b.spans, selH.range.min.coerceIn(0, b.text.length), selH.range.max.coerceIn(0, b.text.length), fn)) else b })
         } else typeSt = fn(typeSt)
     }
     Scaffold(containerColor = bgC,
@@ -228,26 +228,26 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
             if (editMode && showFmt && prefs.toolbarPos == "bottom") {
                 val curAl = (blocks.find { it.id == focusedBlockId } as? TextBlock)?.align ?: "left"
                 FormatBar(false, vm, meta, typeSt, curAl, undoCnt, redoCnt, lastTxtHex, lastBgHex, applySpan,
-                    { lt -> val bid = focusedBlockId ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
+                    { lt -> val bid = selH.bid ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
                         vm.updateBlocks(blocks.map { if (it is TextBlock && it.id == bid) it.copy(listType = if (it.listType == lt) "none" else lt) else it }) },
-                    { al -> val bid = focusedBlockId ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
+                    { al -> val bid = selH.bid ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
                         vm.updateBlocks(blocks.map { if (it is TextBlock && it.id == bid) it.copy(align = al) else it }) },
                     { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true },
-                    { fk -> if (selRange.length > 0) applySpan { it.copy(fontFamily = if (fk == "inherit") null else fk) } else vm.updateActiveMeta { it.copy(baseFontFamily = fk) } },
-                    { v, rel -> if (selRange.length > 0) applySpan { it.copy(fontSize = if (rel) ((it.fontSize ?: meta.baseFontSize) + v).coerceIn(12, 42) else v) }
+                    { fk -> if (selH.range.length > 0) applySpan { it.copy(fontFamily = if (fk == "inherit") null else fk) } else vm.updateActiveMeta { it.copy(baseFontFamily = fk) } },
+                    { v, rel -> if (selH.range.length > 0) applySpan { it.copy(fontSize = if (rel) ((it.fontSize ?: meta.baseFontSize) + v).coerceIn(12, 42) else v) }
                         else vm.updateActiveMeta { it.copy(baseFontSize = if (rel) (it.baseFontSize + v).coerceIn(12, 42) else v) } },
-                    onQuickCol, { isBg -> pendBid = focusedBlockId; pendSel = selRange; colorDlgBg = if (colorDlgBg == isBg) null else isBg })
+                    onQuickCol, { isBg -> pendBid = selH.bid; pendSel = selH.range; colorDlgBg = if (colorDlgBg == isBg) null else isBg })
             }
         }
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             val fld = folders.find { it.id == meta.folderId }; val curAl = (blocks.find { it.id == focusedBlockId } as? TextBlock)?.align ?: "left"
-            val onList: (String) -> Unit = { lt -> val bid = focusedBlockId ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
+            val onList: (String) -> Unit = { lt -> val bid = selH.bid ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
                 vm.updateBlocks(blocks.map { if (it is TextBlock && it.id == bid) it.copy(listType = if (it.listType == lt) "none" else lt) else it }) }
-            val onAlign: (String) -> Unit = { al -> val bid = focusedBlockId ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
+            val onAlign: (String) -> Unit = { al -> val bid = selH.bid ?: blocks.filterIsInstance<TextBlock>().firstOrNull()?.id
                 vm.updateBlocks(blocks.map { if (it is TextBlock && it.id == bid) it.copy(align = al) else it }) }
-            val onFont: (String) -> Unit = { fk -> if (selRange.length > 0) applySpan { it.copy(fontFamily = if (fk == "inherit") null else fk) } else vm.updateActiveMeta { it.copy(baseFontFamily = fk) } }
-            val onSize: (Int, Boolean) -> Unit = { v, rel -> if (selRange.length > 0) applySpan { it.copy(fontSize = if (rel) ((it.fontSize ?: meta.baseFontSize) + v).coerceIn(12, 42) else v) } else vm.updateActiveMeta { it.copy(baseFontSize = if (rel) (it.baseFontSize + v).coerceIn(12, 42) else v) } }
+            val onFont: (String) -> Unit = { fk -> if (selH.range.length > 0) applySpan { it.copy(fontFamily = if (fk == "inherit") null else fk) } else vm.updateActiveMeta { it.copy(baseFontFamily = fk) } }
+            val onSize: (Int, Boolean) -> Unit = { v, rel -> if (selH.range.length > 0) applySpan { it.copy(fontSize = if (rel) ((it.fontSize ?: meta.baseFontSize) + v).coerceIn(12, 42) else v) } else vm.updateActiveMeta { it.copy(baseFontSize = if (rel) (it.baseFontSize + v).coerceIn(12, 42) else v) } }
             Row(Modifier.fillMaxWidth().background(c.bg.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Surface(shape = RoundedCornerShape(16.dp), color = c.surfaceAlt, border = BorderStroke(1.dp, c.border), modifier = Modifier.clickable { folderDlgMode = "move" }) {
@@ -259,11 +259,11 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
                 Text("${vm.activePlainText().length} симв.", color = c.textMuted, fontSize = 11.sp)
             }
             if (editMode && showFmt && prefs.toolbarPos == "top") FormatBar(false, vm, meta, typeSt, curAl, undoCnt, redoCnt, lastTxtHex, lastBgHex, applySpan, onList, onAlign,
-                { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true }, onFont, onSize, onQuickCol, { isBg -> pendBid = focusedBlockId; pendSel = selRange; colorDlgBg = if (colorDlgBg == isBg) null else isBg })
+                { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true }, onFont, onSize, onQuickCol, { isBg -> pendBid = selH.bid; pendSel = selH.range; colorDlgBg = if (colorDlgBg == isBg) null else isBg })
             colorDlgBg?.let { isBg -> Box(Modifier.padding(horizontal = 8.dp)) { InlineColorPanel(if (isBg) "Маркер" else "Цвет текста", if (isBg) lastBgHex else lastTxtHex, { hx -> if (isBg) lastBgHex = hx else lastTxtHex = hx; applyLiveCol(isBg, hx) }, { applyLiveCol(isBg, null); colorDlgBg = null }, { colorDlgBg = null }) } }
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (editMode && showFmt && prefs.toolbarPos == "left") FormatBar(true, vm, meta, typeSt, curAl, undoCnt, redoCnt, lastTxtHex, lastBgHex, applySpan, onList, onAlign,
-                    { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true }, onFont, onSize, onQuickCol, { isBg -> pendBid = focusedBlockId; pendSel = selRange; colorDlgBg = if (colorDlgBg == isBg) null else isBg })
+                    { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true }, onFont, onSize, onQuickCol, { isBg -> pendBid = selH.bid; pendSel = selH.range; colorDlgBg = if (colorDlgBg == isBg) null else isBg })
                 LazyColumn(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(blocks, key = { _, b -> b.id }) { idx, blk -> when (blk) {
                         is TextBlock -> {
@@ -273,23 +273,10 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
                                 if (prefix.isNotEmpty()) Text(prefix, style = ts, modifier = Modifier.padding(end = 4.dp))
                                 if (!editMode) Text(buildRichAnnotated(blk.text, blk.spans, c.accent, true), style = ts, modifier = Modifier.weight(1f))
                                 else {
-                                    var lastSent by remember(blk.id) { mutableStateOf(blk.text) }
-                                    var tfv by remember(blk.id) { mutableStateOf(TextFieldValue(blk.text, TextRange(blk.text.length))) }
-                                    LaunchedEffect(blk.text) {
-                                        if (blk.text != lastSent) { lastSent = blk.text
-                                            tfv = TextFieldValue(blk.text, TextRange(tfv.selection.start.coerceIn(0, blk.text.length), tfv.selection.end.coerceIn(0, blk.text.length))) }
-                                    }
-                                    val vt = remember(blk.spans, c.accent) { VisualTransformation { inp -> TransformedText(buildRichAnnotated(inp.text, blk.spans, c.accent, false), OffsetMapping.Identity) } }
-                                    val hasTs = typeSt.bold || typeSt.italic || typeSt.underline || typeSt.strike || typeSt.code || typeSt.color != null || typeSt.bgColor != null || typeSt.fontSize != null || typeSt.fontFamily != null
-                                    BasicTextField(tfv, { nv ->
-                                        focusedBlockId = blk.id; selRange = nv.selection; val oldT = tfv.text; tfv = nv
-                                        if (nv.text != oldT) { lastSent = nv.text
-                                            var ns = shiftSpans(oldT, nv.text, nv.selection.start, blk.spans); val d = nv.text.length - oldT.length
-                                            if (d > 0 && hasTs) ns = applySpanRange(ns, (nv.selection.start - d).coerceIn(0, nv.text.length), nv.selection.start.coerceIn(0, nv.text.length)) { typeSt }
-                                            vm.updateBlocks(blocks.map { if (it.id == blk.id) blk.copy(text = nv.text, spans = ns) else it })
-                                        }
-                                    }, textStyle = ts, cursorBrush = SolidColor(c.accent), visualTransformation = vt,
-                                        modifier = Modifier.weight(1f).fillMaxWidth().let { if (idx == blocks.lastIndex) it.defaultMinSize(minHeight = 220.dp) else it })
+                                    RichTextEditorBlock(blk.text, blk.spans, blk.align, txtC, inverseContrastColor(bgC), meta.baseFontSize, meta.baseFontFamily, typeSt, idx == blocks.lastIndex,
+                                        { st, en -> selH.bid = blk.id; selH.range = TextRange(st, en); if (focusedBlockId != blk.id) focusedBlockId = blk.id },
+                                        { nt, ns -> vm.updateBlocks(blocks.map { if (it.id == blk.id) blk.copy(text = nt, spans = ns) else it }) },
+                                        Modifier.weight(1f).fillMaxWidth())
                                 }
                             }
                         }
@@ -303,7 +290,7 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
                                 else {
                                     BasicTextField(item.text, { nv -> vm.updateBlocks(blocks.map {
                                         if (it.id == blk.id) blk.copy(items = blk.items.map { x -> if (x.id == item.id) x.copy(text = nv) else x }) else it }) },
-                                        textStyle = ts, cursorBrush = SolidColor(c.accent), modifier = Modifier.weight(1f))
+                                        textStyle = ts, cursorBrush = SolidColor(inverseContrastColor(bgC)), modifier = Modifier.weight(1f))
                                     IconButton({ val rem = blk.items.filterNot { it.id == item.id }
                                         vm.updateBlocks(if (rem.isEmpty()) blocks.filterNot { it.id == blk.id } else blocks.map { if (it.id == blk.id) blk.copy(items = rem) else it })
                                     }, Modifier.size(28.dp)) { Icon(Icons.Default.Close, null, tint = c.textMuted, modifier = Modifier.size(16.dp)) }
@@ -319,7 +306,7 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
                     if (editMode && blocks.lastOrNull() !is TextBlock) item { TextButton({ vm.updateBlocks(blocks + TextBlock(HtmlCodec.newId(), "")) }) { Text("+ Абзац текста") } }
                 }
                 if (editMode && showFmt && prefs.toolbarPos == "right") FormatBar(true, vm, meta, typeSt, curAl, undoCnt, redoCnt, lastTxtHex, lastBgHex, applySpan, onList, onAlign,
-                    { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true }, onFont, onSize, onQuickCol, { isBg -> pendBid = focusedBlockId; pendSel = selRange; colorDlgBg = if (colorDlgBg == isBg) null else isBg })
+                    { vm.updateBlocks(blocks + ChecklistBlock(HtmlCodec.newId(), listOf(CheckItem(HtmlCodec.newId(), "")))) }, { createTblDlg = true }, onFont, onSize, onQuickCol, { isBg -> pendBid = selH.bid; pendSel = selH.range; colorDlgBg = if (colorDlgBg == isBg) null else isBg })
             }
         }
     }

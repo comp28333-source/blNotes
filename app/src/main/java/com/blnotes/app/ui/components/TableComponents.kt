@@ -126,7 +126,7 @@ fun TableWidget(data: TableData, editable: Boolean, onUpdate: (TableData) -> Uni
                     TblChip("Очист.") { val cs = sel.cells().toSet(); onUpdate(data.copy(headers = data.headers.mapIndexed { ci, v -> if ((-1 to ci) in cs) "" else v }, rows = data.rows.mapIndexed { ri, rr -> rr.mapIndexed { ci, v -> if ((ri to ci) in cs) "" else v } })) }
                     TblChip("CSV", onExportCsv); TblChip("⌫ Яч.") { stepDeleteTable(data, hiCell, { hiCell = it }, onUpdate, onDelete) }; TblChip("⚙", onOpenSettings); TblChip("🗑", onDelete)
                 }
-                val curBrush = rememberBlinkingCursor(c.accent)
+                val curBrush = rememberBlinkingCursor(inverseContrastColor(cardBg))
                 Box(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState())) {
                     Box(Modifier.onGloballyPositioned { boxOrigin = it.positionInRoot() }) {
                         Column {
@@ -144,7 +144,7 @@ fun TableWidget(data: TableData, editable: Boolean, onUpdate: (TableData) -> Uni
                                     Box(Modifier.width(w).onGloballyPositioned { val p = it.positionInRoot() - boxOrigin; colBounds[ci] = p.x to (p.x + it.size.width) }
                                         .background(fBg).then(if (inSel) Modifier.background(c.accent.copy(0.16f)) else Modifier).border(0.5.dp, borderC).padding(st.pad.dp)) {
                                         BasicTextField(if (st.headCaps) h.uppercase() else h, { nv -> if (editable) onUpdate(data.copy(headers = data.headers.mapIndexed { i, v -> if (i == ci) nv else v })) },
-                                            readOnly = !editable, cursorBrush = curBrush, textStyle = TextStyle(color = fTxt, fontSize = (cs?.fontSize ?: st.headFontSize).sp,
+                                            readOnly = !editable, cursorBrush = SolidColor(inverseContrastColor(fBg)), textStyle = TextStyle(color = fTxt, fontSize = (cs?.fontSize ?: st.headFontSize).sp,
                                                 fontWeight = if (cs?.bold ?: st.headBold) FontWeight.Bold else FontWeight.Normal,
                                                 fontStyle = if (cs?.italic == true) FontStyle.Italic else FontStyle.Normal, textAlign = textAlignOf(cs?.align ?: st.headAlign)),
                                             modifier = Modifier.fillMaxWidth().padding(end = 6.dp).onFocusChanged { if (it.isFocused) { anchor = -1 to ci; sel = RectSel(-1, -1, ci, ci) } })
@@ -172,7 +172,7 @@ fun TableWidget(data: TableData, editable: Boolean, onUpdate: (TableData) -> Uni
                                             .border(if (isHi) 2.dp else 0.5.dp, if (isHi) c.danger else borderC).padding(st.pad.dp)) {
                                             BasicTextField(if (isCol1 && st.col1Caps) cell.uppercase() else cell, { nv -> if (editable) { hiCell = null
                                                 onUpdate(data.copy(rows = data.rows.mapIndexed { r2, rr -> if (r2 == ri) rr.mapIndexed { c2, vv -> if (c2 == ci) nv else vv } else rr }))
-                                            } }, readOnly = !editable, cursorBrush = curBrush, textStyle = TextStyle(color = fTxt,
+                                            } }, readOnly = !editable, cursorBrush = SolidColor(inverseContrastColor(fBg)), textStyle = TextStyle(color = fTxt,
                                                 fontSize = (cs?.fontSize ?: if (isCol1) st.col1FontSize else st.cellFontSize).sp,
                                                 fontWeight = if (cs?.bold == true || (cs?.bold == null && isCol1 && st.col1Bold)) FontWeight.Bold else FontWeight.Normal,
                                                 fontStyle = if (cs?.italic == true) FontStyle.Italic else FontStyle.Normal,

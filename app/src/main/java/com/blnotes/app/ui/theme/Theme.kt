@@ -42,6 +42,8 @@ fun noteSurfaceColor(bg: String, c: BlColors): Color = when {
 }
 fun noteTextColor(bgColor: Color, c: BlColors): Color =
     if (bgColor.alpha < 0.45f) c.text else if (bgColor.luminance() > 0.48f) Color(0xFF111827) else Color(0xFFF3F4F6)
+
+fun inverseContrastColor(bg: Color): Color { val c = if (bg.alpha < 0.4f) Color(0xFF141821) else bg; val l = c.luminance(); return if (kotlin.math.abs(l - 0.5f) < 0.14f) Color(0xFF00E5FF) else if (l > 0.48f) Color(0xFF000000) else Color(0xFFFFFFFF) }
 val LocalBlColors = staticCompositionLocalOf { DarkPalette }
 @Composable
 fun BlNotesTheme(themeName: String, content: @Composable () -> Unit) {
