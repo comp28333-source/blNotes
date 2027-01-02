@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.BasicTextField
-private class SelHold(var bid: String? = null, var range: TextRange = TextRange.Zero)
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
@@ -25,6 +24,7 @@ import com.blnotes.app.html.HtmlCodec
 import com.blnotes.app.model.*
 import com.blnotes.app.ui.components.*
 import com.blnotes.app.ui.theme.*
+private class SelHold(var bid: String? = null, var range: TextRange = TextRange.Zero)
 private fun fontFamilyOf(f: String) = when (f) { "serif" -> FontFamily.Serif; "monospace" -> FontFamily.Monospace; else -> FontFamily.SansSerif }
 private fun blockAlignOf(a: String) = when (a) { "center" -> TextAlign.Center; "right" -> TextAlign.End; else -> TextAlign.Start }
 private fun applySpanRange(spans: List<TextSpanInfo>, s: Int, e: Int, fn: (TextSpanInfo) -> TextSpanInfo): List<TextSpanInfo> {
@@ -186,7 +186,7 @@ fun EditorScreen(vm: NotesViewModel, onExportTxt: (String, String) -> Unit, onEx
         if (useS.length > 0) vm.updateBlocks(blocks.map { b -> if (b is TextBlock && b.id == bid) b.copy(spans = applySpanRange(b.spans, useS.min.coerceIn(0, b.text.length), useS.max.coerceIn(0, b.text.length)) { if (isBg) it.copy(bgColor = hx) else it.copy(color = hx) }) else b })
         else typeSt = if (isBg) typeSt.copy(bgColor = hx) else typeSt.copy(color = hx)
     }
-    val onQuickCol: (Boolean) -> Unit = { isBg -> pendBid = focusedBlockId; pendSel = selRange
+    val onQuickCol: (Boolean) -> Unit = { isBg -> pendBid = focusedBlockId; pendSel = selH.range
         if (pendSel.length > 0) applyLiveCol(isBg, if (isBg) lastBgHex else lastTxtHex)
         else typeSt = if (isBg) typeSt.copy(bgColor = if (typeSt.bgColor == null) lastBgHex else null) else typeSt.copy(color = if (typeSt.color == null) lastTxtHex else null)
     }
